@@ -1,0 +1,148 @@
+{% extends "base.html" %}
+
+{% block title %}Locations &amp; Map — FoodoraX{% endblock %}
+
+{% block head_extra %}
+<link
+  rel="stylesheet"
+  href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css"
+  crossorigin=""
+>
+{% endblock %}
+
+{% block content %}
+<div class="dashboard-header">
+  <div>
+    <p class="eyebrow">Address &amp; Location Intelligence</p>
+    <h1 style="margin-bottom:0.2rem;">Postal Address &amp; Verified NGO Map</h1>
+    <p class="muted" style="margin:0;">
+      Enter your normal postal address. FoodoraX converts it to coordinates internally and keeps donor street addresses private.
+    </p>
+  </div>
+</div>
+
+<div class="map-layout">
+  <section class="panel">
+    <div style="display:flex; justify-content:space-between; align-items:center; gap:0.75rem; flex-wrap:wrap; margin-bottom:1rem;">
+      <h2 style="margin:0;">Organisation Address</h2>
+      {% if map_data.own_address %}
+        <span class="status-pill status-{{ map_data.own_address.geocoding_status }}">
+          Geocode: {{ map_data.own_address.geocoding_status }}
+        </span>
+      {% endif %}
+    </div>
+
+    {% if current_user.role in ['donor', 'ngo'] %}
+      <div style="display:flex; gap:0.65rem; flex-wrap:wrap; margin-bottom:1rem;">
+        <button type="button" id="btn-current-location" class="btn btn-secondary">
+          Use Current Location (Fill Address)
+        </button>
+      </div>
+      <p id="pin-helper-status" class="muted" style="margin-top:0;"></p>
+
+      <form method="post" action="{{ url_for('pages.map_page') }}" id="postal-address-form" class="form-grid">
+        <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+
+        <div>
+          <label for="building_or_org_name">Organisation / Building Name</label>
+          <input id="building_or_org_name" name="building_or_org_name" type="text"
+                 value="{{ form_data.get('building_or_org_name', '') }}" required>
+        </div>
+
+        <div>
+          <label for="street_address">Street Address</label>
+          <input id="street_address" name="street_address" type="text"
+                 value="{{ form_data.get('street_address', '') }}" required>
+        </div>
+
+        <div class="form-row-2">
+          <div>
+            <label for="area_locality">Locality / Area</label>
+            <input id="area_locality" name="area_locality" type="text"
+                   value="{{ form_data.get('area_locality', '') }}" required>
+          </div>
+          <div>
+            <label for="landmark">Landmark (optional)</label>
+            <input id="landmark" name="landmark" type="text"
+                   value="{{ form_data.get('landmark', '') }}">
+          </div>
+        </div>
+
+        <div class="form-row-2">
+          <div>
+            <label for="city">City</label>
+            <input id="city" name="city" type="text"
+                   value="{{ form_data.get('city', '') }}" required>
+          </div>
+          <div>
+            <label for="state">State</label>
+            <input id="state" name="state" type="text"
+                   value="{{ form_data.get('state', '') }}" required>
+          </div>
+        </div>
+
+        <div class="form-row-2">
+          <div>
+            <label for="pin_code">PIN Code</label>
+            <input id="pin_code" name="pin_code" type="text"
+                   value="{{ form_data.get('pin_code', '') }}" required>
+          </div>
+          <div>
+            <label for="country">Country</label>
+            <input id="country" name="country" type="text"
+                   value="{{ form_data.get('country', 'India') }}" required>
+          </div>
+        </div>
+
+        <button type="submit" class="btn btn-primary">Save &amp; Geocode Address</button>
+      </form>
+    {% else %}
+      <p class="muted">
+        Administrator view shows verified NGO locations and authorised oversight markers.
+      </p>
+    {% endif %}
+  </section>
+
+  <section class="panel">
+    <div style="display:flex; justify-content:space-between; align-items:center; gap:0.75rem; flex-wrap:wrap; margin-bottom:0.75rem;">
+      <h2 style="margin:0;">OpenStreetMap View</h2>
+      <span class="muted">Click anywhere on the map to pre-fill postal address fields. Yellow pins show active surplus batches (exact pin revealed on claim).</span>
+    </div>
+
+    <div id="foodorax-map" class="map-canvas" role="region" aria-label="Verified NGO and location map"></div>
+
+    <div style="margin-top:1.25rem; border-top:1px solid var(--border); padding-top:1rem;">
+      <div style="display:flex; justify-content:space-between; align-items:flex-end; gap:0.75rem; flex-wrap:wrap;">
+        <div>
+          <h3 style="margin-bottom:0.2rem;">Nearby Verified NGOs</h3>
+          <p class="muted" style="margin:0;">
+            Distances are approximate straight-line (Haversine) distances, not road travel distances.
+          </p>
+        </div>
+        <div style="display:flex; gap:0.5rem; align-items:center;">
+          <label for="search-radius-km" style="margin:0;">Radius (km)</label>
+          <input id="search-radius-km" type="number" min="1" max="200" step="1"
+                 value="{{ map_data.map_config.default_radius_km|int }}" style="width:90px;">
+          <button type="button" id="btn-find-nearby" class="btn btn-secondary">Search</button>
+        </div>
+      </div>
+
+      <div id="nearby-ngo-results" class="ngo-list">
+        <p class="muted" style="margin-bottom:0;">
+          Save a geocoded address and click Search to view nearby verified, active NGOs.
+        </p>
+      </div>
+    </div>
+  </section>
+</div>
+
+<script id="foodorax-map-data" type="application/json">{{ map_data|tojson }}</script>
+{% endblock %}
+
+{% block scripts %}
+<script
+  src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"
+  crossorigin=""
+></script>
+<script src="{{ url_for('static', filename='js/map.js') }}"></script>
+{% endblock %}

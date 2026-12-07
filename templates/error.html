@@ -1,0 +1,12 @@
+{% extends "base.html" %}
+
+{% block title %}{{ title or "Error" }} — FoodoraX{% endblock %}
+
+{% block content %}
+<div class="auth-wrapper panel">
+  <p class="eyebrow">HTTP {{ status_code }}</p>
+  <h1>{{ title }}</h1>
+  <p class="muted">{{ message }}</p>
+  <a class="btn btn-secondary" href="{{ url_for('pages.index') }}">Return to Overview</a>
+</div>
+{% endblock %}

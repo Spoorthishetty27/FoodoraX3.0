@@ -1,0 +1,30 @@
+{% extends "base.html" %}
+{% block title %}Admin Sign In · FoodoraX{% endblock %}
+{% block content %}
+<div class="auth-wrapper panel" style="max-width: 520px; margin: 2rem auto;">
+  <section>
+    <p class="eyebrow">// RESTRICTED SECURITY PORTAL</p>
+    <h1>Administrator Sign In</h1>
+    <p class="muted" style="margin-bottom:1.25rem;">
+      Enter the configured FoodoraX administrator credentials to access the NGO &amp; Donor Verification Queue.
+    </p>
+
+    <form method="post" action="{{ url_for('pages.admin_login_page') }}" class="form-grid">
+      <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+      <div>
+        <label for="admin_email">Administrator Email</label>
+        <input id="admin_email" name="email" type="email" value="{{ email or '' }}" autocomplete="email" placeholder="admin@foodorax.org" required>
+      </div>
+      <div>
+        <label for="admin_password">Administrator Password</label>
+        <input id="admin_password" name="password" type="password" autocomplete="current-password" placeholder="Enter admin password" required>
+      </div>
+      <button type="submit" class="btn btn-primary" style="width:100%;">Sign In to Admin Panel &rarr;</button>
+    </form>
+
+    <p class="helper-text" style="margin-top:1.25rem; margin-bottom:0;">
+      Not an administrator? <a href="{{ url_for('pages.login_page') }}">Use NGO / Food Donor Sign In</a>
+    </p>
+  </section>
+</div>
+{% endblock %}

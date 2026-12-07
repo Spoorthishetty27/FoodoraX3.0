@@ -1,0 +1,37 @@
+# Python
+__pycache__/
+*.py[cod]
+*$py.class
+*.egg-info/
+.Python
+venv/
+.venv/
+env/
+
+# Environment & Secrets
+.env
+.env.local
+.env.*.local
+
+# Database & Instance Data
+instance/
+*.db
+*.sqlite
+*.sqlite3
+
+# Uploaded Verification Documents (sensitive files)
+uploads/ngo_documents/*
+!uploads/ngo_documents/.gitkeep
+uploads/verification_docs/*
+!uploads/verification_docs/.gitkeep
+
+# Testing & Coverage
+.pytest_cache/
+.coverage
+htmlcov/
+
+# IDEs & OS
+.vscode/
+.idea/
+.DS_Store
+Thumbs.db

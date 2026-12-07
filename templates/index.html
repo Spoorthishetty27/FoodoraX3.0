@@ -1,0 +1,593 @@
+{% extends "base.html" %}
+
+{% block title %}FoodoraX — Speak. Connect. Share.{% endblock %}
+
+{% block page_shell %}
+<!-- SECTION 1: HERO (Impact Canvas + DateFilter + Chamfered Hero Media) -->
+<section class="fx-hero fx-gridlines">
+  <div class="container">
+    <div class="fx-hero-badge">
+      <span class="fx-pulse-dot" aria-hidden="true"></span>
+      <span>DATABASE-BACKED ANALYTICS &middot; Speak. Connect. Share.</span>
+    </div>
+
+    <h1 class="fx-hero-title">
+      REDISTRIBUTION<br>
+      <span class="text-outline">&amp;</span> SOCIAL <span class="hero-accent">IMPACT.</span>
+    </h1>
+
+    <div class="fx-hero-grid">
+      <div>
+        <p class="hero-lead">
+          <strong>Good food deserves <span class="hero-accent">another destination.</span></strong>
+          Connecting commercial kitchens, hotels, bakeries, and campus canteens with verified NGOs through
+          Express 2-hour certificate verification, internal postal geocoding, and transparent rule-based matching.
+        </p>
+
+        <div class="hero-actions">
+          {% if current_user.is_authenticated %}
+            <a class="btn btn-primary" href="{{ url_for('pages.dashboard_redirect') }}">Open My Dashboard &nearr;</a>
+            {% if current_user.role == 'donor' %}
+              <a class="btn btn-secondary" href="{{ url_for('pages.create_donation_page') }}">Submit Surplus Food</a>
+            {% else %}
+              <a class="btn btn-secondary" href="{{ url_for('pages.donations_list_page') }}">Browse Donations</a>
+            {% endif %}
+          {% else %}
+            <a class="btn btn-primary" href="{{ url_for('pages.register_donor_page') }}">Donate Surplus Food &nearr;</a>
+            <a class="btn btn-secondary" href="{{ url_for('pages.register_ngo_page') }}">Join as an NGO</a>
+            <a class="btn btn-secondary" href="{{ url_for('pages.login_page') }}">Sign In</a>
+          {% endif %}
+        </div>
+
+        <form method="get" action="{{ url_for('pages.index') }}" class="fx-date-filter" id="hero-date-filter">
+          <div class="fx-date-row">
+            <div>
+              <label for="hero_start_date">From</label>
+              <input id="hero_start_date" name="start_date" type="date" value="{{ start_date }}">
+            </div>
+            <div>
+              <label for="hero_end_date">To</label>
+              <input id="hero_end_date" name="end_date" type="date" value="{{ end_date }}">
+            </div>
+            <button type="submit" class="btn btn-primary">Filter</button>
+          </div>
+          <div class="fx-preset-row">
+            <a href="{{ url_for('pages.index') }}" class="fx-pill-btn {{ 'is-active' if not start_date and not end_date else '' }}">All Time</a>
+            <button type="button" class="fx-pill-btn preset-range-btn" data-days="30">Last 30 Days</button>
+            <button type="button" class="fx-pill-btn preset-range-btn" data-days="90">Last 90 Days</button>
+            <button type="button" class="fx-pill-btn preset-range-btn" data-year="true">This Year</button>
+          </div>
+        </form>
+
+        <a href="#impact" class="fx-scroll-link">SCROLL THE LEDGER &searr;</a>
+      </div>
+
+      <div class="fx-hero-visual-wrap">
+        <div class="fx-chamfer-hero">
+          <img
+            src="{{ url_for('static', filename='images/hero-community-meals.svg') }}"
+            alt="Static editorial platform graphic showing FoodoraX surplus redistribution from Donor to Matching to Verified NGO"
+          >
+          <div class="fx-hero-glass-stat">
+            <span class="fx-pulse-dot" aria-hidden="true"></span>
+            <span class="muted">LIVE LISTINGS</span>
+            <strong style="color:var(--fx-amber); font-size:1.05rem;">{{ platform_metrics.available_donations }}</strong>
+            <span class="muted">&middot; Express 2-Hr SLA Active</span>
+          </div>
+
+          <div class="hero-flowchart" aria-label="Redistribution Process Flowchart">
+            <div class="flow-node">
+              <span class="flow-step">01</span>
+              <strong>Verified Donor</strong>
+              <span class="muted">Logs surplus &amp; pickup deadline</span>
+            </div>
+            <span class="flow-arrow" aria-hidden="true">&rarr;</span>
+            <div class="flow-node">
+              <span class="flow-step">02</span>
+              <strong>Smart Matching</strong>
+              <span class="muted">Proximity, capacity &amp; fit</span>
+            </div>
+            <span class="flow-arrow" aria-hidden="true">&rarr;</span>
+            <div class="flow-node">
+              <span class="flow-step">03</span>
+              <strong>Verified NGO</strong>
+              <span class="muted">OTP handover &amp; impact log</span>
+            </div>
+          </div>
+
+          <div class="hero-caption">
+            <span>Surplus kitchen meals coordinated for community handover</span>
+            <span>Zero-waste civic workflow</span>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+</section>
+
+<!-- SECTION 2: IMPACT LEDGER / STATBENTO (#impact) -->
+<section class="landing-band" id="impact">
+  <div class="container">
+    <div class="fx-section-header">
+      <div>
+        <p class="eyebrow">// IMPACT LEDGER</p>
+        <h2>Every meal counted.<br><span class="muted">Nothing estimated twice.</span></h2>
+      </div>
+      <p class="muted" style="margin:0;">
+        <strong>Real activity recorded in this FoodoraX instance.</strong>
+        Totals below exclude cancelled, failed, and expired donations so impact analytics stay verifiable.
+      </p>
+    </div>
+
+    <div class="fx-bento-grid">
+      <article class="fx-bento-card">
+        <div>
+          <p class="eyebrow">01 &middot; ACTIVE DONORS</p>
+        </div>
+        <div>
+          <div class="fx-bento-num">{{ platform_metrics.registered_donors }}</div>
+          <p class="muted" style="margin:0.45rem 0 0;">Kitchens sharing surplus</p>
+        </div>
+      </article>
+
+      <article class="fx-bento-card">
+        <div>
+          <p class="eyebrow">02 &middot; VERIFIED NGOS</p>
+        </div>
+        <div>
+          <div class="fx-bento-num">{{ platform_metrics.verified_ngos }}</div>
+          <p class="muted" style="margin:0.45rem 0 0;">KYC &amp; certificate-checked partners</p>
+        </div>
+      </article>
+
+      <article class="fx-bento-card">
+        <div>
+          <p class="eyebrow">03 &middot; COMPLETED DONATIONS</p>
+        </div>
+        <div>
+          <div class="fx-bento-num">{{ platform_metrics.completed_donations }}</div>
+          <p class="muted" style="margin:0.45rem 0 0.5rem;">Out of {{ analytics.total_donations }} total</p>
+          {% set comp_pct = ((platform_metrics.completed_donations * 100) // analytics.total_donations) if analytics.total_donations > 0 else 0 %}
+          <div class="fx-bar-track"><div class="fx-bar-fill is-emerald" style="width:{{ comp_pct }}%;"></div></div>
+        </div>
+      </article>
+
+      <article class="fx-bento-card">
+        <div>
+          <p class="eyebrow">04 &middot; ESTIMATED MEALS (EST.)</p>
+        </div>
+        <div>
+          <div class="fx-bento-num is-amber">{{ analytics.estimated_meals_served }}</div>
+          <p class="muted" style="margin:0.45rem 0 0;">Est. Value: INR {{ analytics.estimated_value_inr }}</p>
+        </div>
+      </article>
+    </div>
+  </div>
+</section>
+
+<!-- SECTION 3: INFINITE MARQUEE STRIP -->
+<section class="fx-marquee-band" aria-label="FoodoraX Principles Ticker">
+  <div class="fx-marquee-track">
+    {% for _pass in range(2) %}
+      <span class="fx-marquee-word">SPEAK</span><span class="fx-marquee-star">&#10022;</span>
+      <span class="fx-marquee-word text-outline">CONNECT</span><span class="fx-marquee-star">&#10022;</span>
+      <span class="fx-marquee-word">SHARE</span><span class="fx-marquee-star">&#10022;</span>
+      <span class="fx-marquee-word text-outline">ZERO SURPLUS TO LANDFILL</span><span class="fx-marquee-star">&#10022;</span>
+      <span class="fx-marquee-word">VERIFIED NGO CHAIN</span><span class="fx-marquee-star">&#10022;</span>
+      <span class="fx-marquee-word text-outline">EVERY PLATE ACCOUNTED</span><span class="fx-marquee-star">&#10022;</span>
+    {% endfor %}
+  </div>
+</section>
+
+<!-- SECTION 4: TELEMETRY & TRANSPARENT MATCHING WEIGHTS (#charts / #matching) -->
+<section class="landing-band landing-band-alt" id="matching">
+  <div class="container">
+    <div class="fx-section-header">
+      <div>
+        <p class="eyebrow">// TELEMETRY &amp; SCORING</p>
+        <h2>Where the food went.<br><span class="muted">Rule-based NGO matching you can explain to anyone</span></h2>
+      </div>
+      <p class="muted" style="margin:0;">
+        FoodoraX uses deterministic weighted scoring across distance, category fit, spare NGO capacity, deadline buffer, and active availability.
+      </p>
+    </div>
+
+    <div class="fx-telemetry-grid">
+      <div class="panel">
+        <p class="eyebrow">ACTUAL QUANTITIES &amp; CATEGORIES</p>
+        <p style="margin:0 0 1rem;">
+          <strong style="font-size:1.25rem; color:#FFFFFF;">{{ analytics.total_quantity_collected }}</strong>
+          <span class="muted">collected units &middot; {{ analytics.total_quantity_distributed }} distributed</span>
+        </p>
+
+        {% if category_breakdown %}
+          <div style="display:grid; gap:0.7rem; margin-bottom:1.5rem;">
+            {% for cat in category_breakdown %}
+              <div class="fx-bar-row">
+                <span class="font-mono">{{ cat.category }}</span>
+                <div class="fx-bar-track"><div class="fx-bar-fill" style="width:{{ cat.pct }}%;"></div></div>
+                <strong class="font-mono" style="text-align:right;">{{ cat.quantity }}</strong>
+              </div>
+            {% endfor %}
+          </div>
+        {% else %}
+          <p class="muted">Post the first surplus batch to populate live category telemetry.</p>
+        {% endif %}
+
+        <p class="eyebrow" style="margin-top:1.25rem;">MATCHING ALGORITHM WEIGHTS</p>
+        <div class="matching-weights">
+          <div class="weight-row">
+            <span>Distance Proximity</span>
+            <div class="weight-track"><div class="weight-fill" style="width:30%;"></div></div>
+            <strong class="font-mono">30%</strong>
+          </div>
+          <div class="weight-row">
+            <span>Food Category Fit</span>
+            <div class="weight-track"><div class="weight-fill" style="width:25%;"></div></div>
+            <strong class="font-mono">25%</strong>
+          </div>
+          <div class="weight-row">
+            <span>Collection Capacity</span>
+            <div class="weight-track"><div class="weight-fill" style="width:20%;"></div></div>
+            <strong class="font-mono">20%</strong>
+          </div>
+          <div class="weight-row">
+            <span>Pickup Deadline Fit</span>
+            <div class="weight-track"><div class="weight-fill" style="width:15%;"></div></div>
+            <strong class="font-mono">15%</strong>
+          </div>
+          <div class="weight-row">
+            <span>NGO Availability</span>
+            <div class="weight-track"><div class="weight-fill" style="width:10%;"></div></div>
+            <strong class="font-mono">10%</strong>
+          </div>
+        </div>
+      </div>
+
+      <div class="panel">
+        <p class="eyebrow">STATUS BREAKDOWN</p>
+        <div style="display:flex; align-items:center; justify-content:space-between; margin-bottom:1rem; padding-bottom:0.85rem; border-bottom:1px solid var(--fx-line);">
+          <div>
+            <div class="fx-bento-num is-amber">{{ analytics.total_donations }}</div>
+            <span class="font-mono muted" style="font-size:0.75rem;">ALL LISTINGS</span>
+          </div>
+          <a class="btn btn-secondary btn-sm" href="{{ url_for('pages.impact_page') }}">Full Ledger &nearr;</a>
+        </div>
+
+        <div style="display:grid; gap:0.45rem;">
+          {% for st, cnt in analytics.status_breakdown.items() %}
+            <div style="display:flex; justify-content:space-between; align-items:center; font-size:0.84rem; padding:0.3rem 0; border-bottom:1px solid var(--fx-line);">
+              <span class="font-mono">{{ st }}</span>
+              <strong class="font-mono" style="color:{{ 'var(--success)' if st == 'Completed' else ('var(--fx-amber)' if st == 'Available' else 'var(--text-main)') }};">{{ cnt }}</strong>
+            </div>
+          {% endfor %}
+        </div>
+
+        {% if analytics.monthly_trends %}
+          <div style="margin-top:1.25rem;">
+            <p class="eyebrow">MONTHLY TRENDS</p>
+            {% for row in analytics.monthly_trends[-4:] %}
+              <div style="display:flex; justify-content:space-between; font-family:'JetBrains Mono', monospace; font-size:0.78rem; padding:0.25rem 0;">
+                <span>{{ row.month }}</span>
+                <span>{{ row.created }} created &middot; <strong style="color:var(--success);">{{ row.completed }} completed</strong></span>
+              </div>
+            {% endfor %}
+          </div>
+        {% endif %}
+      </div>
+    </div>
+  </div>
+</section>
+
+<!-- SECTION 5: THE COORDINATION GAP & PROTOCOL (01 Speak / 02 Connect / 03 Share) -->
+<section class="landing-band" id="how-it-works">
+  <div class="container">
+    <div class="asymmetric-split" style="margin-bottom:2.5rem;">
+      <div>
+        <p class="eyebrow">The Coordination Gap</p>
+        <h2>How FoodoraX moves surplus from kitchen to community</h2>
+      </div>
+      <div>
+        <p class="muted" style="margin-top:0;">
+          Restaurants, hostels, bakeries, and campus canteens often end service with freshly prepared surplus.
+          Manual phone calls and unverified contacts cause delays before food can safely move.
+        </p>
+        <div class="problem-callout">
+          <strong>FoodoraX replaces guesswork with structured verification:</strong>
+          <p class="muted" style="margin:0.35rem 0 0;">
+            Every listing captures food category, quantity, storage state,
+            and pickup deadline paired with internal geocoding and OTP handover.
+          </p>
+        </div>
+      </div>
+    </div>
+
+    <p class="eyebrow">// THE PROTOCOL</p>
+    <h2>Three verbs. One bridge.</h2>
+    <div class="fx-protocol-grid">
+      <article class="fx-protocol-card">
+        <div class="fx-protocol-num text-outline">01</div>
+        <h3>Speak.</h3>
+        <p class="muted" style="margin-bottom:0;">
+          Verified kitchens log surplus food batches, total servings, and pin pickup spots via GPS in seconds.
+        </p>
+      </article>
+      <article class="fx-protocol-card">
+        <div class="fx-protocol-num text-outline">02</div>
+        <h3>Connect.</h3>
+        <p class="muted" style="margin-bottom:0;">
+          Express 2-hour verified NGOs match by proximity &amp; capacity and claim exact partial meal portions cleanly.
+        </p>
+      </article>
+      <article class="fx-protocol-card">
+        <div class="fx-protocol-num text-outline">03</div>
+        <h3>Share.</h3>
+        <p class="muted" style="margin-bottom:0;">
+          Masked donor addresses unlock after acceptance, pickups confirm via hashed 6-digit OTP, and impact is logged in SQLite.
+        </p>
+      </article>
+    </div>
+  </div>
+</section>
+
+<!-- SECTION 6: FOR NGOS — LIVE SURPLUS MATCHER (#for-ngos) -->
+<section class="landing-band landing-band-alt" id="for-ngos">
+  <div class="container">
+    <div class="fx-section-header">
+      <div>
+        <p class="eyebrow">// FOR NGOS</p>
+        <h2>Tell us how many you need to feed.</h2>
+      </div>
+      <div>
+        <p class="muted" style="margin:0 0 0.85rem;">
+          Only verified NGOs claim surplus meals. Upload your registration certificate for Express 2-Hour SLA review and unlock partial meal claiming.
+        </p>
+        <div style="display:flex; gap:0.65rem; flex-wrap:wrap;">
+          <a class="btn btn-primary btn-sm" href="{{ url_for('pages.register_ngo_page') }}">Apply as an NGO (2-Hr SLA) &nearr;</a>
+          <a class="btn btn-secondary btn-sm" href="/join-ngo">Express Onboarding Info</a>
+        </div>
+      </div>
+    </div>
+
+    <div class="fx-matcher-grid">
+      <aside class="panel fx-sticky-sidebar">
+        <p class="eyebrow">MEALS NEEDED</p>
+        <div style="display:flex; justify-content:space-between; align-items:baseline; margin-bottom:0.4rem;">
+          <strong class="fx-bento-num is-amber" id="matcher-meals-val" style="font-size:2.2rem;">50</strong>
+          <span class="font-mono muted" style="font-size:0.75rem;">10 &ndash; 500 servings</span>
+        </div>
+        <input id="matcher-meals-slider" type="range" min="10" max="500" step="10" value="50" style="margin-bottom:1.25rem;">
+
+        <p class="eyebrow">FOOD TYPE</p>
+        <div class="fx-preset-row" id="matcher-cat-pills" style="margin-bottom:1.1rem;">
+          <button type="button" class="fx-pill-btn is-active" data-cat="all">All food</button>
+          <button type="button" class="fx-pill-btn" data-cat="prepared_meal">Cooked Meals</button>
+          <button type="button" class="fx-pill-btn" data-cat="bakery">Bakery</button>
+          <button type="button" class="fx-pill-btn" data-cat="dry_rations">Dry Rations</button>
+          <button type="button" class="fx-pill-btn" data-cat="fresh_produce">Fresh Produce</button>
+        </div>
+
+        <p class="font-mono muted" id="matcher-summary" style="margin:0; font-size:0.78rem;">
+          Showing {{ live_listings|length }} live surplus batch(es)
+        </p>
+      </aside>
+
+      <div>
+        {% if live_listings %}
+          <div class="fx-listings-grid" id="matcher-listings-grid">
+            {% for item in live_listings %}
+              {% set rem_pct = ((item.remaining_meals * 100) // item.total_meals) if item.total_meals > 0 else 100 %}
+              <article class="fx-listing-card" data-category="{{ item.food_category }}" data-meals="{{ item.remaining_meals }}">
+                <div>
+                  <div style="display:flex; justify-content:space-between; align-items:center; gap:0.5rem; margin-bottom:0.5rem;">
+                    <span class="status-badge verified">{{ item.donor_type|replace('_', ' ')|upper }}</span>
+                    <span class="status-pill">{{ item.food_category|replace('_', ' ')|upper }}</span>
+                  </div>
+                  <h3 style="margin:0 0 0.2rem;">{{ item.food_name }}</h3>
+                  <p class="muted" style="margin:0 0 0.75rem; font-size:0.84rem;">
+                    {{ item.donor_name }} &middot; {{ item.area }}{% if item.pincode %} ({{ item.pincode }}){% endif %}
+                  </p>
+                </div>
+
+                <div>
+                  <div style="display:flex; justify-content:space-between; align-items:baseline;">
+                    <strong class="font-mono" style="font-size:1.35rem; color:var(--fx-amber);">{{ item.remaining_meals }} srv</strong>
+                    <span class="font-mono muted" style="font-size:0.75rem;">
+                      {{ item.quantity }} {{ item.quantity_unit }}
+                    </span>
+                  </div>
+                  <div class="fx-bar-track" style="margin:0.45rem 0 0.85rem;">
+                    <div class="fx-bar-fill" style="width:{{ rem_pct }}%;"></div>
+                  </div>
+
+                  {% if current_user.is_authenticated and current_user.role == 'ngo' %}
+                    <a class="btn btn-white" style="width:100%;" href="{{ url_for('pages.ngo_dashboard') }}">Claim this surplus &rarr;</a>
+                  {% elif current_user.is_authenticated %}
+                    <a class="btn btn-white" style="width:100%;" href="{{ url_for('pages.donation_detail_page', donation_id=item.id) }}">Inspect batch &rarr;</a>
+                  {% else %}
+                    <a class="btn btn-white" style="width:100%;" href="{{ url_for('pages.login_page') }}">Sign in as NGO to claim &rarr;</a>
+                  {% endif %}
+                </div>
+              </article>
+            {% endfor %}
+          </div>
+        {% else %}
+          <div class="panel">
+            <h3 style="margin-bottom:0.35rem;">No active surplus batches posted right now</h3>
+            <p class="muted" style="margin-bottom:1rem;">
+              Food donors can publish new surplus food in under 30 seconds once approved.
+            </p>
+            <a class="btn btn-primary" href="{{ url_for('pages.register_ngo_page') }}">Register Your NGO for Alerts &nearr;</a>
+          </div>
+        {% endif %}
+      </div>
+    </div>
+  </div>
+</section>
+
+<!-- SECTION 7: HIGH-CONTRAST YELLOW DONOR BAND (#for-donors / #donate) -->
+<section class="fx-amber-band" id="for-donors">
+  <div class="container fx-hero-grid" style="align-items:center;">
+    <div>
+      <p class="eyebrow">// FOR DONORS</p>
+      <h2>Got surplus? List it in 30 seconds.</h2>
+      <p style="font-size:1.02rem; font-weight:500; margin:0.85rem 0 1.35rem;">
+        Hotels, restaurants, bakeries, and campus canteens use FoodoraX to log surplus food batches,
+        pin exact loading-bay GPS coordinates, and hand over meals cleanly via verified NGO OTPs.
+      </p>
+      <ul style="margin:0 0 1.4rem; padding-left:1.15rem; font-weight:600; display:grid; gap:0.35rem;">
+        <li>Dual-OTP verified kitchen onboarding with GPS map pin</li>
+        <li>Partial meal allocation tracker showing claiming NGOs live</li>
+        <li>Donor street address stays hidden until pickup acceptance</li>
+      </ul>
+      <div style="display:flex; gap:0.75rem; flex-wrap:wrap;">
+        <a class="btn" style="background:#0B0D11; color:#FFFFFF;" href="{{ url_for('pages.register_donor_page') }}">Register Food Donor &nearr;</a>
+      </div>
+    </div>
+
+    <div class="fx-dark-form-card">
+      <p class="eyebrow">// DONOR QUICK ACTION</p>
+      <h3 style="font-size:1.45rem; margin-bottom:0.5rem;">List Surplus Food Now</h3>
+      <p class="muted" style="margin-bottom:1.25rem;">
+        Already registered and approved? Jump straight to the full Surplus Donation form with meal counts and GPS pin.
+      </p>
+      <div style="display:grid; gap:0.75rem;">
+        {% if current_user.is_authenticated and current_user.role == 'donor' %}
+          <a class="btn btn-primary" style="width:100%; padding:0.9rem;" href="{{ url_for('pages.create_donation_page') }}">Open Surplus Donation Form &rarr;</a>
+          <a class="btn btn-secondary" style="width:100%;" href="{{ url_for('pages.donor_dashboard') }}">Go to Donor Hub &rarr;</a>
+        {% else %}
+          <a class="btn btn-primary" style="width:100%; padding:0.9rem;" href="{{ url_for('pages.register_donor_page') }}">Start 4-Step Donor Onboarding &rarr;</a>
+          <a class="btn btn-secondary" style="width:100%;" href="{{ url_for('pages.login_page') }}">Donor Sign In (OTP / Password) &rarr;</a>
+        {% endif %}
+      </div>
+    </div>
+  </div>
+</section>
+
+<!-- SECTION 8: LIVE NETWORK FEED & AREA HEATMAP (#feed) -->
+<section class="landing-band" id="feed">
+  <div class="container">
+    <div class="fx-section-header">
+      <div>
+        <p class="eyebrow">// LIVE NETWORK</p>
+        <h2>The city, plate by plate.</h2>
+      </div>
+      <p class="muted font-mono" style="margin:0; font-size:0.78rem;">
+        Public anonymized zone feed &middot; Exact street pins shared only with claiming NGOs.
+      </p>
+    </div>
+
+    <div class="fx-feed-grid">
+      <div class="fx-feed-list">
+        {% if live_listings %}
+          {% for item in live_listings[:8] %}
+            <div class="fx-feed-row">
+              <div>
+                <div style="display:flex; gap:0.6rem; align-items:center; flex-wrap:wrap;">
+                  <strong style="color:#FFFFFF;">{{ item.donor_name }}</strong>
+                  <span class="muted">&middot;</span>
+                  <span>{{ item.food_name }}</span>
+                </div>
+                <div class="font-mono muted" style="font-size:0.76rem; margin-top:0.2rem;">
+                  Zone: {{ item.area }}{% if item.pincode %} ({{ item.pincode }}){% endif %} &middot; {{ item.quantity }} {{ item.quantity_unit }}
+                </div>
+              </div>
+              <div style="display:flex; align-items:center; gap:0.75rem;">
+                <strong class="font-mono" style="color:var(--fx-amber);">{{ item.remaining_meals }} srv</strong>
+                <span class="status-badge active">{{ item.status }}</span>
+              </div>
+            </div>
+          {% endfor %}
+        {% else %}
+          <div class="fx-feed-row">
+            <span class="muted">No active surplus food feed entries yet.</span>
+            <a href="{{ url_for('pages.register_donor_page') }}">Become First Donor &nearr;</a>
+          </div>
+        {% endif %}
+      </div>
+
+      <div class="panel">
+        <p class="eyebrow">SERVINGS BY AREA</p>
+        {% if area_breakdown %}
+          <div style="display:grid; gap:0.85rem; margin-top:0.75rem;">
+            {% for row in area_breakdown %}
+              <div>
+                <div style="display:flex; justify-content:space-between; font-family:'JetBrains Mono', monospace; font-size:0.78rem; margin-bottom:0.25rem;">
+                  <span>{{ row.area }}</span>
+                  <strong style="color:var(--fx-amber);">{{ row.servings }}</strong>
+                </div>
+                <div class="fx-bar-track"><div class="fx-bar-fill" style="width:{{ row.pct }}%;"></div></div>
+              </div>
+            {% endfor %}
+          </div>
+        {% else %}
+          <p class="muted" style="margin:0;">Active pickup zones will appear automatically once surplus batches are listed.</p>
+        {% endif %}
+      </div>
+    </div>
+  </div>
+</section>
+{% endblock %}
+
+{% block scripts %}
+<script>
+(function () {
+  // Date preset buttons
+  document.querySelectorAll(".preset-range-btn").forEach((btn) => {
+    btn.addEventListener("click", () => {
+      const end = new Date();
+      let start = new Date();
+      if (btn.getAttribute("data-year") === "true") {
+        start = new Date(end.getFullYear(), 0, 1);
+      } else {
+        const days = parseInt(btn.getAttribute("data-days") || "30", 10);
+        start.setDate(end.getDate() - days);
+      }
+      const fmt = (d) => d.toISOString().slice(0, 10);
+      const sInput = document.getElementById("hero_start_date");
+      const eInput = document.getElementById("hero_end_date");
+      if (sInput && eInput) {
+        sInput.value = fmt(start);
+        eInput.value = fmt(end);
+        document.getElementById("hero-date-filter")?.submit();
+      }
+    });
+  });
+
+  // NGO Matcher interactive filter
+  const slider = document.getElementById("matcher-meals-slider");
+  const valLabel = document.getElementById("matcher-meals-val");
+  const summaryEl = document.getElementById("matcher-summary");
+  const catButtons = document.querySelectorAll("#matcher-cat-pills button[data-cat]");
+  const cards = Array.from(document.querySelectorAll("#matcher-listings-grid .fx-listing-card"));
+  let activeCat = "all";
+
+  function applyMatcherFilters() {
+    if (!slider) return;
+    const needed = parseInt(slider.value || "50", 10);
+    if (valLabel) valLabel.textContent = String(needed);
+    let visible = 0;
+    cards.forEach((card) => {
+      const cat = card.getAttribute("data-category") || "";
+      const meals = parseInt(card.getAttribute("data-meals") || "0", 10);
+      const catOk = activeCat === "all" || cat === activeCat;
+      card.style.display = catOk ? "flex" : "none";
+      if (catOk && meals >= needed) visible += 1;
+    });
+    if (summaryEl) {
+      summaryEl.textContent = `${visible} full match(es) for ${needed} meals across ${cards.length} live listing(s)`;
+    }
+  }
+
+  slider?.addEventListener("input", applyMatcherFilters);
+  catButtons.forEach((btn) => {
+    btn.addEventListener("click", () => {
+      catButtons.forEach((b) => b.classList.remove("is-active"));
+      btn.classList.add("is-active");
+      activeCat = btn.getAttribute("data-cat") || "all";
+      applyMatcherFilters();
+    });
+  });
+})();
+</script>
+{% endblock %}

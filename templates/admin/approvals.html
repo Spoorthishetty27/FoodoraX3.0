@@ -1,0 +1,271 @@
+{% extends "base.html" %}
+{% block title %}Admin Verification Queue · FoodoraX{% endblock %}
+{% block content %}
+<div class="dashboard-header">
+  <div>
+    <span class="eyebrow">Administrator 2FA Verification Console</span>
+    <h1 style="margin:0.35rem 0 0.2rem;">Verification &amp; Onboarding Approvals</h1>
+    <p class="muted" style="margin:0;">
+      Review NGO certificates (Express 2-Hour SLA), Food Donor premises proofs, and verified partner flags.
+    </p>
+  </div>
+  <div style="display:flex; gap:0.75rem; flex-wrap:wrap;">
+    <a class="btn btn-secondary" href="{{ url_for('pages.admin_dashboard') }}">Platform Operations</a>
+  </div>
+</div>
+
+<!-- Segmented Filter Tabs -->
+<nav class="tab-bar" aria-label="Verification Queue Filter" style="display:flex; gap:0.5rem; flex-wrap:wrap; margin-bottom:1.25rem;">
+  <a class="btn {{ 'btn-primary' if tab == 'pending_ngos' else 'btn-secondary' }}"
+     href="{{ url_for('pages.admin_verifications_page', tab='pending_ngos') }}">
+    Pending NGOs ({{ ngo_profiles|selectattr('verification_status', 'equalto', 'pending_approval')|list|length }})
+  </a>
+  <a class="btn {{ 'btn-primary' if tab == 'pending_donors' else 'btn-secondary' }}"
+     href="{{ url_for('pages.admin_verifications_page', tab='pending_donors') }}">
+    Pending Food Donors ({{ donor_profiles|selectattr('verification_status', 'equalto', 'pending_approval')|list|length }})
+  </a>
+  <a class="btn {{ 'btn-primary' if tab == 'verified' else 'btn-secondary' }}"
+     href="{{ url_for('pages.admin_verifications_page', tab='verified') }}">
+    Verified Partners
+  </a>
+  <a class="btn {{ 'btn-primary' if tab == 'rejected' else 'btn-secondary' }}"
+     href="{{ url_for('pages.admin_verifications_page', tab='rejected') }}">
+    Rejected
+  </a>
+  <a class="btn {{ 'btn-primary' if tab == 'all' else 'btn-secondary' }}"
+     href="{{ url_for('pages.admin_verifications_page', tab='all') }}">
+    All Applications
+  </a>
+</nav>
+
+<!-- Genuineness Verification Checklist -->
+<section class="panel" style="margin-bottom:1.5rem;">
+  <h2 style="margin-top:0;">Genuineness Verification Checklist</h2>
+  <p class="muted" style="margin:0.25rem 0 0.5rem;">
+    Confirm each manual check before approving an NGO or Food Donor:
+  </p>
+  <ul style="margin:0; padding-left:1.2rem;">
+    <li>Document authenticity: registration seal, valid trust/society/80G/12A/FCRA or FSSAI/GST number matching submission.</li>
+    <li>Contact verification: both Email OTP and Phone OTP badges show <span class="status-badge verified">Verified</span>.</li>
+    <li>Location &amp; premises legitimacy: valid Indian PIN code, resolved map/GPS coordinates, and reachable contact details.</li>
+  </ul>
+</section>
+
+<!-- NGO Applications -->
+{% if tab in ['pending_ngos', 'verified', 'rejected', 'all'] %}
+<section class="panel" style="margin-bottom:1.5rem;">
+  <div style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:0.5rem; margin-bottom:1rem;">
+    <h2 style="margin:0;">NGO Onboarding Applications</h2>
+    <span class="muted">2-Hour Express SLA Queue</span>
+  </div>
+
+  {% set ns_ngo = namespace(count=0) %}
+  {% for ngo in ngo_profiles %}
+    {% set show_row = (tab == 'all')
+      or (tab == 'pending_ngos' and ngo.verification_status == 'pending_approval')
+      or (tab == 'verified' and ngo.verification_status == 'approved')
+      or (tab == 'rejected' and ngo.verification_status == 'rejected') %}
+    {% if show_row %}
+      {% set ns_ngo.count = ns_ngo.count + 1 %}
+      <article class="card" style="margin-bottom:1rem; padding:1rem 1.25rem; border:1px solid var(--border);">
+        <div style="display:flex; justify-content:space-between; align-items:flex-start; flex-wrap:wrap; gap:0.75rem;">
+          <div>
+            <h3 style="margin:0 0 0.25rem;">{{ ngo.org_name }}</h3>
+            <p class="muted" style="margin:0 0 0.4rem;">
+              Reg/PAN No: <code>{{ ngo.reg_number }}</code>
+              &middot; Submitted: {{ ngo.submitted_at }}
+              {% if ngo.sla_deadline %}&middot; SLA Deadline: {{ ngo.sla_deadline }}{% endif %}
+            </p>
+            <div style="display:flex; gap:0.5rem; flex-wrap:wrap; align-items:center;">
+              <span class="status-badge {{ 'verified' if ngo.verification_status == 'approved' else ('rejected' if ngo.verification_status == 'rejected' else 'pending') }}">
+                {{ ngo.verification_status|replace('_', ' ')|upper }}
+              </span>
+              <span class="status-badge {{ 'verified' if ngo.is_email_verified else 'pending' }}">
+                Email: {{ ngo.official_email }} {% if ngo.is_email_verified %}✓ Verified{% endif %}
+              </span>
+              <span class="status-badge {{ 'verified' if ngo.is_phone_verified else 'pending' }}">
+                Phone: {{ ngo.contact_phone }} {% if ngo.is_phone_verified %}✓ Verified{% endif %}
+              </span>
+            </div>
+          </div>
+
+          <div style="display:flex; gap:0.5rem; flex-wrap:wrap;">
+            {% if ngo.certificate_doc_url %}
+              <a class="btn btn-secondary btn-sm" target="_blank" rel="noopener"
+                 href="{{ url_for('pages.admin_view_verification_doc', stored_filename=ngo.certificate_doc_url) }}">
+                View Certificate
+              </a>
+            {% endif %}
+            {% if ngo.supporting_doc_url %}
+              <a class="btn btn-secondary btn-sm" target="_blank" rel="noopener"
+                 href="{{ url_for('pages.admin_view_verification_doc', stored_filename=ngo.supporting_doc_url) }}">
+                View Supporting Doc
+              </a>
+            {% endif %}
+          </div>
+        </div>
+
+        {% if ngo.rejection_reason %}
+          <p class="helper-text error-text" style="margin:0.75rem 0 0;">
+            Rejection / Flag Note: {{ ngo.rejection_reason }}
+          </p>
+        {% endif %}
+
+        <div style="display:flex; gap:0.75rem; flex-wrap:wrap; align-items:center; margin-top:1rem;">
+          {% if ngo.verification_status != 'approved' %}
+            <form method="post" action="{{ url_for('pages.admin_approve_entity_route', entity_type='ngo', entity_id=ngo.id) }}" class="inline-form">
+              <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+              <button type="submit" class="btn btn-primary btn-sm">Approve NGO</button>
+            </form>
+            <form method="post" action="{{ url_for('pages.admin_express_approve_ngo', ngo_id=ngo.id) }}" class="inline-form">
+              <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+              <button type="submit" class="btn btn-secondary btn-sm" title="Simulate instant Express 2-Hour verification approval">
+                ⚡ One-Click Quick Approve (Demo Mode)
+              </button>
+            </form>
+          {% endif %}
+
+          {% if ngo.verification_status != 'rejected' %}
+            <form method="post" action="{{ url_for('pages.admin_reject_entity_route', entity_type='ngo', entity_id=ngo.id) }}"
+                  class="inline-form" style="display:flex; gap:0.4rem; flex-wrap:wrap;">
+              <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+              <input type="text" name="rejection_reason" placeholder="Rejection reason" style="max-width:220px;" required>
+              <button type="submit" class="btn btn-danger btn-sm">Reject</button>
+            </form>
+          {% endif %}
+
+          {% if ngo.verification_status == 'approved' %}
+            <form method="post" action="{{ url_for('pages.admin_flag_ngo_route', ngo_id=ngo.id) }}"
+                  class="inline-form" style="display:flex; gap:0.4rem; flex-wrap:wrap;">
+              <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+              <input type="text" name="notes" placeholder="Audit flag / review note" style="max-width:220px;">
+              <button type="submit" class="btn btn-secondary btn-sm">Flag for Re-Verification</button>
+            </form>
+          {% endif %}
+        </div>
+      </article>
+    {% endif %}
+  {% endfor %}
+
+  {% if ns_ngo.count == 0 %}
+    <p class="muted" style="margin:0;">No NGO onboarding applications match this filter.</p>
+  {% endif %}
+</section>
+{% endif %}
+
+<!-- Donor Applications -->
+{% if tab in ['pending_donors', 'verified', 'rejected', 'all'] %}
+<section class="panel" style="margin-bottom:1.5rem;">
+  <h2 style="margin-top:0;">Food Donor &amp; Kitchen Applications</h2>
+
+  {% set ns_donor = namespace(count=0) %}
+  {% for donor in donor_profiles %}
+    {% set show_row = (tab == 'all')
+      or (tab == 'pending_donors' and donor.verification_status == 'pending_approval')
+      or (tab == 'verified' and donor.verification_status == 'approved')
+      or (tab == 'rejected' and donor.verification_status == 'rejected') %}
+    {% if show_row %}
+      {% set ns_donor.count = ns_donor.count + 1 %}
+      <article class="card" style="margin-bottom:1rem; padding:1rem 1.25rem; border:1px solid var(--border);">
+        <div style="display:flex; justify-content:space-between; align-items:flex-start; flex-wrap:wrap; gap:0.75rem;">
+          <div>
+            <h3 style="margin:0 0 0.25rem;">{{ donor.business_name }}</h3>
+            <p class="muted" style="margin:0 0 0.35rem;">
+              Address: {{ donor.formatted_address or donor.address }} (PIN: {{ donor.pincode }})
+              {% if donor.latitude is not none and donor.longitude is not none %}
+                &middot; Coords: <code>{{ "%.5f"|format(donor.latitude) }}, {{ "%.5f"|format(donor.longitude) }}</code>
+              {% endif %}
+              {% if donor.landmark_notes %}
+                &middot; Gate/Landmark: {{ donor.landmark_notes }}
+              {% endif %}
+            </p>
+            {% if donor.website_url %}
+              <p class="muted" style="margin:0 0 0.4rem;">Website: <code>{{ donor.website_url }}</code></p>
+            {% endif %}
+            <div style="display:flex; gap:0.5rem; flex-wrap:wrap; align-items:center;">
+              <span class="status-badge {{ 'verified' if donor.verification_status == 'approved' else ('rejected' if donor.verification_status == 'rejected' else 'pending') }}">
+                {{ donor.verification_status|replace('_', ' ')|upper }}
+              </span>
+              <span class="status-badge {{ 'verified' if donor.is_email_verified else 'pending' }}">
+                Email: {{ donor.business_email }} {% if donor.is_email_verified %}✓ Verified{% endif %}
+              </span>
+              <span class="status-badge {{ 'verified' if donor.is_phone_verified else 'pending' }}">
+                Phone: {{ donor.official_phone }} {% if donor.is_phone_verified %}✓ Verified{% endif %}
+              </span>
+            </div>
+          </div>
+
+          <div style="display:flex; gap:0.5rem; flex-wrap:wrap;">
+            {% if donor.business_proof_doc_url %}
+              <a class="btn btn-secondary btn-sm" target="_blank" rel="noopener"
+                 href="{{ url_for('pages.admin_view_verification_doc', stored_filename=donor.business_proof_doc_url) }}">
+                View Business Proof
+              </a>
+            {% endif %}
+          </div>
+        </div>
+
+        {% if donor.rejection_reason %}
+          <p class="helper-text error-text" style="margin:0.75rem 0 0;">
+            Rejection Reason: {{ donor.rejection_reason }}
+          </p>
+        {% endif %}
+
+        <div style="display:flex; gap:0.75rem; flex-wrap:wrap; align-items:center; margin-top:1rem;">
+          {% if donor.verification_status != 'approved' %}
+            <form method="post" action="{{ url_for('pages.admin_approve_entity_route', entity_type='donor', entity_id=donor.id) }}" class="inline-form">
+              <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+              <button type="submit" class="btn btn-primary btn-sm">Approve Food Donor</button>
+            </form>
+          {% endif %}
+          {% if donor.verification_status != 'rejected' %}
+            <form method="post" action="{{ url_for('pages.admin_reject_entity_route', entity_type='donor', entity_id=donor.id) }}"
+                  class="inline-form" style="display:flex; gap:0.4rem; flex-wrap:wrap;">
+              <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+              <input type="text" name="rejection_reason" placeholder="Rejection reason" style="max-width:220px;" required>
+              <button type="submit" class="btn btn-danger btn-sm">Reject</button>
+            </form>
+          {% endif %}
+        </div>
+      </article>
+    {% endif %}
+  {% endfor %}
+
+  {% if ns_donor.count == 0 %}
+    <p class="muted" style="margin:0;">No food donor onboarding applications match this filter.</p>
+  {% endif %}
+</section>
+{% endif %}
+
+<!-- Legacy NGO Organisations (if registered via /register or API without NGOProfile) -->
+{% if legacy_ngos and tab in ['pending_ngos', 'all'] %}
+<section class="panel">
+  <h2 style="margin-top:0;">Legacy NGO Verification Queue</h2>
+  <table class="data-table">
+    <thead>
+      <tr>
+        <th>Organisation</th>
+        <th>Reg Number</th>
+        <th>Status</th>
+        <th>Actions</th>
+      </tr>
+    </thead>
+    <tbody>
+      {% for org in legacy_ngos %}
+        <tr>
+          <td>{{ org.name }} ({{ org.contact_email }})</td>
+          <td>{{ org.registration_number or "-" }}</td>
+          <td><span class="status-badge pending">{{ org.verification_status }}</span></td>
+          <td>
+            <form method="post" action="{{ url_for('pages.admin_express_approve_ngo', ngo_id=org.id) }}" class="inline-form">
+              <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+              <button type="submit" class="btn btn-primary btn-sm">Approve</button>
+            </form>
+          </td>
+        </tr>
+      {% endfor %}
+    </tbody>
+  </table>
+</section>
+{% endif %}
+{% endblock %}

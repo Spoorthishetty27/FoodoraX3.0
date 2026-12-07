@@ -1,0 +1,157 @@
+{% extends "base.html" %}
+
+{% block title %}{{ donation.food_name }} — FoodoraX{% endblock %}
+
+{% block content %}
+<div class="dashboard-header">
+  <div>
+    <span class="role-badge">{{ donation.status }}</span>
+    <h1 style="margin-top:0.6rem; margin-bottom:0.2rem;">{{ donation.food_name }}</h1>
+    <p class="muted" style="margin:0;">
+      {{ donation.quantity }} {{ donation.quantity_unit }} &middot; {{ donation.food_category|replace('_', ' ')|title }}
+    </p>
+  </div>
+  <div style="display:flex; gap:0.75rem; flex-wrap:wrap;">
+    {% if current_user.role in ['donor', 'admin'] and donation.status in ['Available', 'Matched'] %}
+      <form class="inline-form" method="post" action="{{ url_for('pages.find_matches_page', donation_id=donation.id) }}">
+        <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+        <button type="submit" class="btn btn-primary">Find Verified NGO Matches</button>
+      </form>
+    {% endif %}
+    {% if collection %}
+      <a class="btn btn-primary" href="{{ url_for('pages.collection_detail_page', collection_id=collection.id) }}">Collection &amp; OTP Tracking</a>
+    {% endif %}
+    {% if current_user.role in ['donor', 'admin'] and donation.can_edit %}
+      <a class="btn btn-secondary" href="{{ url_for('pages.edit_donation_page', donation_id=donation.id) }}">Edit Donation</a>
+    {% endif %}
+    {% if current_user.role in ['donor', 'admin'] and donation.can_cancel %}
+      <form class="inline-form" method="post" action="{{ url_for('pages.cancel_donation_page', donation_id=donation.id) }}">
+        <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+        <button type="submit" class="btn btn-secondary">Cancel Donation</button>
+      </form>
+    {% endif %}
+  </div>
+</div>
+
+<div class="safety-box">
+  <strong>Food Safety &amp; Human Inspection Notice</strong>
+  <p class="muted" style="margin:0.3rem 0;">{{ donation.safety_assessment.safety_disclaimer }}</p>
+  {% if donation.safety_assessment.warnings %}
+    <ul style="margin:0.5rem 0 0 1.2rem; padding:0;">
+      {% for warning in donation.safety_assessment.warnings %}
+        <li>{{ warning }}</li>
+      {% endfor %}
+    </ul>
+  {% endif %}
+</div>
+
+<div class="grid-3">
+  <div class="panel">
+    <p class="eyebrow">Storage &amp; Meal Allocation</p>
+    <p><strong>Meal Allocation:</strong> {{ donation.remaining_meals }} of {{ donation.total_meals }} meals remaining ({{ donation.meal_claim_status|replace('_', ' ')|title }})</p>
+    <p style="margin-bottom:0;"><strong>Storage:</strong> {{ donation.storage_conditions or "Not specified" }}</p>
+  </div>
+
+  <div class="panel">
+    <p class="eyebrow">Pickup Window &amp; Instructions</p>
+    <p><strong>Pickup deadline:</strong> {{ donation.pickup_deadline }}</p>
+    <p><strong>Description:</strong> {{ donation.description or "None" }}</p>
+    <p style="margin-bottom:0;"><strong>Instructions:</strong> {{ donation.additional_instructions or "None" }}</p>
+  </div>
+
+  <div class="panel">
+    <p class="eyebrow">Location &amp; Contact</p>
+    {% if donation.pickup_address %}
+      <p><strong>Area:</strong> {{ donation.pickup_address.area_locality }}, {{ donation.pickup_address.city }} ({{ donation.pickup_address.pin_code }})</p>
+      {% if donation.pickup_address.street_address %}
+        <p><strong>Street:</strong> {{ donation.pickup_address.building_or_org_name }}, {{ donation.pickup_address.street_address }}</p>
+      {% else %}
+        <p class="muted">Exact street address and donor contact are shared only after match acceptance.</p>
+      {% endif %}
+    {% endif %}
+    {% if donation.contact_phone %}
+      <p style="margin-bottom:0;"><strong>Contact:</strong> {{ donation.contact_name }} ({{ donation.contact_phone }})</p>
+    {% endif %}
+    {% if donation.approximate_distance_km is not none %}
+      <p style="margin-top:0.5rem; margin-bottom:0;">
+        <strong>Approx. Distance:</strong> ~{{ donation.approximate_distance_km }} km
+        <span class="muted">({{ donation.distance_note }})</span>
+      </p>
+    {% endif %}
+  </div>
+</div>
+
+{% if current_user.role == 'ngo' and donation.remaining_meals > 0 and donation.status in ['Available', 'Matched', 'Accepted'] %}
+  <div class="panel" style="margin-top:1.5rem;">
+    <h2 style="margin-top:0;">Claim Partial or Full Meals</h2>
+    <p class="muted" style="margin:0 0 0.75rem;">
+      <strong>{{ donation.remaining_meals }} of {{ donation.total_meals }}</strong> meals remaining in this batch.
+    </p>
+    <form method="post" action="{{ url_for('pages.claim_meals_page', donation_id=donation.id) }}" style="display:flex; gap:0.65rem; flex-wrap:wrap; align-items:center;">
+      <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+      <input type="number" name="meals_requested" min="1" max="{{ donation.remaining_meals }}" value="{{ [10, donation.remaining_meals]|min }}" required style="max-width:130px;">
+      <button type="submit" class="btn btn-primary">Claim Meals</button>
+    </form>
+  </div>
+{% endif %}
+
+{% if donation.meal_claims %}
+  <div class="panel" style="margin-top:1.5rem;">
+    <h2 style="margin-top:0;">NGO Meal Claims on This Batch</h2>
+    <table class="data-table">
+      <thead>
+        <tr>
+          <th>NGO</th>
+          <th>Claimed Meals</th>
+          <th>Status</th>
+        </tr>
+      </thead>
+      <tbody>
+        {% for claim in donation.meal_claims %}
+          <tr>
+            <td>{{ claim.ngo_name or ('NGO #' ~ claim.ngo_id) }}</td>
+            <td>{{ claim.claimed_meals }} meals</td>
+            <td><span class="status-pill">{{ claim.claim_status|title }}</span></td>
+          </tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </div>
+{% endif %}
+
+{% if current_user.role in ['donor', 'admin'] %}
+  <div class="panel" style="margin-top:1.5rem;">
+    <h2>Ranked Verified NGO Recommendations</h2>
+    {% if recommendations %}
+      <table class="data-table">
+        <thead>
+          <tr>
+            <th>Rank</th>
+            <th>Verified NGO</th>
+            <th>Score</th>
+            <th>Distance</th>
+            <th>Status</th>
+            <th>Explanation</th>
+          </tr>
+        </thead>
+        <tbody>
+          {% for rec in recommendations %}
+            <tr>
+              <td>#{{ rec.rank_order }}</td>
+              <td><strong>{{ rec.ngo_name }}</strong><br><span class="muted">{{ rec.ngo_area or '' }}</span></td>
+              <td><strong>{{ rec.score }}/100</strong></td>
+              <td>~{{ rec.distance_km }} km</td>
+              <td><span class="status-pill">{{ rec.status }}</span></td>
+              <td>{{ rec.explanation.summary if rec.explanation else '-' }}</td>
+            </tr>
+          {% endfor %}
+        </tbody>
+      </table>
+    {% else %}
+      <p class="muted" style="margin-bottom:0;">
+        No NGO recommendations generated yet. Click <strong>Find Verified NGO Matches</strong> above to score eligible verified NGOs.
+      </p>
+    {% endif %}
+  </div>
+{% endif %}
+{% endblock %}

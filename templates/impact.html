@@ -1,0 +1,113 @@
+{% extends "base.html" %}
+
+{% block title %}Impact Analytics — FoodoraX{% endblock %}
+
+{% block content %}
+<div class="dashboard-header">
+  <div>
+    <p class="eyebrow">// DATABASE-BACKED ANALYTICS</p>
+    <h1 style="margin-top:0.25rem; margin-bottom:0.25rem;">Redistribution &amp; Social Impact</h1>
+    <p class="muted" style="margin:0;">
+      Real quantities and completed redistribution totals from SQLite. Cancelled and expired donations are excluded from completed impact.
+    </p>
+  </div>
+  <form method="get" action="{{ url_for('pages.impact_page') }}" class="fx-date-filter" style="margin-bottom:0;">
+    <div class="fx-date-row">
+      <div>
+        <label for="start_date">From</label>
+        <input id="start_date" name="start_date" type="date" value="{{ start_date }}">
+      </div>
+      <div>
+        <label for="end_date">To</label>
+        <input id="end_date" name="end_date" type="date" value="{{ end_date }}">
+      </div>
+      <button type="submit" class="btn btn-primary">Filter</button>
+    </div>
+  </form>
+</div>
+
+{% if role_analytics %}
+  <div class="panel" style="margin-bottom:1.5rem;">
+    <h2>Your Organisation Summary</h2>
+    <div class="grid-4" style="margin-bottom:0;">
+      <div>
+        <p class="eyebrow">Collected Qty</p>
+        <div class="stat-value">{{ role_analytics.food_collected_quantity }}</div>
+      </div>
+      <div>
+        <p class="eyebrow">Distributed Qty</p>
+        <div class="stat-value">{{ role_analytics.food_distributed_quantity }}</div>
+      </div>
+      <div>
+        <p class="eyebrow">Estimated Meals</p>
+        <div class="stat-value">{{ role_analytics.estimated_meals }}</div>
+      </div>
+      <div>
+        <p class="eyebrow">Failed / Cancelled</p>
+        <div class="stat-value">
+          {{ (role_analytics.cancelled_donations or 0) + (role_analytics.failed_donations or role_analytics.failed_collections or 0) }}
+        </div>
+      </div>
+    </div>
+  </div>
+{% endif %}
+
+<div class="grid-4">
+  <div class="panel">
+    <p class="eyebrow">Active Donors</p>
+    <div class="stat-value">{{ platform.total_registered_donors }}</div>
+  </div>
+  <div class="panel">
+    <p class="eyebrow">Verified NGOs</p>
+    <div class="stat-value">{{ platform.total_verified_ngos }}</div>
+  </div>
+  <div class="panel">
+    <p class="eyebrow">Completed Donations</p>
+    <div class="stat-value">{{ platform.completed_donations }}</div>
+    <p class="muted" style="margin-bottom:0;">Out of {{ platform.total_donations }} total</p>
+  </div>
+  <div class="panel">
+    <p class="eyebrow">Estimated Meals (Est.)</p>
+    <div class="stat-value">{{ platform.estimated_meals_served }}</div>
+    <p class="muted" style="margin-bottom:0;">Est. Value: INR {{ platform.estimated_value_inr }}</p>
+  </div>
+</div>
+
+<div class="grid-3">
+  <div class="panel">
+    <p class="eyebrow">Actual Quantities</p>
+    <p><strong>Total Collected:</strong> {{ platform.total_quantity_collected }}</p>
+    <p><strong>Total Distributed:</strong> {{ platform.total_quantity_distributed }}</p>
+    <p style="margin-bottom:0;"><strong>Failed Collections:</strong> {{ platform.failed_collections }}</p>
+  </div>
+
+  <div class="panel">
+    <p class="eyebrow">Status Breakdown</p>
+    {% for status, cnt in platform.status_breakdown.items() %}
+      <div style="display:flex; justify-content:space-between; border-bottom:1px solid var(--border); padding:0.25rem 0;">
+        <span>{{ status }}</span>
+        <strong>{{ cnt }}</strong>
+      </div>
+    {% endfor %}
+  </div>
+
+  <div class="panel">
+    <p class="eyebrow">Monthly Trends</p>
+    {% if platform.monthly_trends %}
+      {% for row in platform.monthly_trends %}
+        <div style="display:flex; justify-content:space-between; border-bottom:1px solid var(--border); padding:0.25rem 0;">
+          <span>{{ row.month }}</span>
+          <span>{{ row.created }} created &middot; {{ row.completed }} completed</span>
+        </div>
+      {% endfor %}
+    {% else %}
+      <p class="muted" style="margin-bottom:0;">No monthly activity recorded in this date range.</p>
+    {% endif %}
+  </div>
+</div>
+
+<div class="safety-box">
+  <strong>Impact Estimation Methodology &amp; Assumptions</strong>
+  <p class="muted" style="margin:0.35rem 0 0;">{{ platform.methodology_notes }}</p>
+</div>
+{% endblock %}

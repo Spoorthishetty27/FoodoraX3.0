@@ -1,0 +1,136 @@
+{% extends "base.html" %}
+
+{% block title %}Review {{ ngo.name }} — Admin Verification{% endblock %}
+
+{% block content %}
+<div class="dashboard-header">
+  <div>
+    <span class="role-badge">{{ ngo.verification_status }}</span>
+    <h1 style="margin-top:0.6rem; margin-bottom:0.2rem;">{{ ngo.name }}</h1>
+    <p class="muted" style="margin:0;">
+      Type: {{ (ngo.ngo_type or 'ngo')|replace('_', ' ')|title }} &middot;
+      Registration No: {{ ngo.registration_number or 'Not provided' }}
+    </p>
+  </div>
+  <a class="btn btn-secondary" href="{{ url_for('pages.admin_dashboard') }}">&larr; Back to Queue</a>
+</div>
+
+<div class="grid-3">
+  <div class="panel">
+    <p class="eyebrow">Contact Details</p>
+    <p><strong>Contact Person:</strong> {{ ngo.contact_name }}</p>
+    <p><strong>Email:</strong> {{ ngo.contact_email }}</p>
+    <p><strong>Phone:</strong> {{ ngo.contact_phone }}</p>
+    <p style="margin-bottom:0;">
+      <strong>Website:</strong>
+      {% if ngo.website %}
+        <a href="{{ ngo.website }}" target="_blank" rel="noopener">{{ ngo.website }}</a>
+      {% else %}
+        Not provided
+      {% endif %}
+    </p>
+  </div>
+
+  <div class="panel">
+    <p class="eyebrow">Address &amp; Capacity</p>
+    {% if ngo.address %}
+      <p><strong>Address:</strong> {{ ngo.address.street_address }}, {{ ngo.address.area_locality }}</p>
+      <p><strong>City / State:</strong> {{ ngo.address.city }}, {{ ngo.address.state }} ({{ ngo.address.pin_code }})</p>
+    {% else %}
+      <p class="muted">No postal address recorded.</p>
+    {% endif %}
+    <p style="margin-bottom:0;"><strong>Capacity:</strong> {{ ngo.max_capacity_portions or 'Not specified' }} portions</p>
+  </div>
+
+  <div class="panel">
+    <p class="eyebrow">Description &amp; Notes</p>
+    <p>{{ ngo.description or "No description provided." }}</p>
+    <p class="muted" style="margin-bottom:0;">
+      <strong>Latest Admin Notes:</strong> {{ ngo.verification_notes or "None" }}
+    </p>
+  </div>
+</div>
+
+<div class="panel" style="margin-bottom:1.5rem;">
+  <h2>Submitted Verification Documents</h2>
+  {% if ngo.documents %}
+    <table class="data-table">
+      <thead>
+        <tr>
+          <th>Filename</th>
+          <th>Document Type</th>
+          <th>Size</th>
+          <th>Review Status</th>
+          <th>Inspect</th>
+        </tr>
+      </thead>
+      <tbody>
+        {% for doc in ngo.documents %}
+          <tr>
+            <td>{{ doc.original_filename }}</td>
+            <td>{{ doc.document_type|replace('_', ' ')|title }}</td>
+            <td>{{ (doc.file_size_bytes / 1024)|round(1) }} KB</td>
+            <td><span class="status-pill">{{ doc.review_status }}</span></td>
+            <td>
+              <a class="btn btn-secondary" href="{{ url_for('pages.admin_ngo_document_download', ngo_id=ngo.id, doc_id=doc.id) }}" target="_blank">
+                Open Document
+              </a>
+            </td>
+          </tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  {% else %}
+    <p class="muted">No verification documents submitted.</p>
+  {% endif %}
+</div>
+
+<div class="panel" style="margin-bottom:1.5rem;">
+  <h2>Administrator Decision</h2>
+  <p class="muted">
+    Note: Format checks on registration numbers do not establish official government verification. Review uploaded documents carefully before approving.
+  </p>
+  <form method="post" action="{{ url_for('pages.admin_ngo_decision_page', ngo_id=ngo.id) }}" class="form-grid">
+    <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+    <div>
+      <label for="notes">Decision Notes / Rejection or Suspension Reason</label>
+      <textarea id="notes" name="notes" rows="2" placeholder="Required when rejecting, requesting additional documents, or suspending">{{ ngo.verification_notes or '' }}</textarea>
+    </div>
+    <div style="display:flex; gap:0.75rem; flex-wrap:wrap;">
+      <button type="submit" name="decision" value="under_review" class="btn btn-secondary">Mark Under Review</button>
+      <button type="submit" name="decision" value="request_documents" class="btn btn-secondary">Request Additional Documents</button>
+      <button type="submit" name="decision" value="approve" class="btn btn-primary">Verify &amp; Approve NGO</button>
+      <button type="submit" name="decision" value="reject" class="btn btn-secondary">Reject Application</button>
+      <button type="submit" name="decision" value="suspend" class="btn btn-secondary">Suspend NGO</button>
+    </div>
+  </form>
+</div>
+
+<div class="panel">
+  <h2>Verification Audit History</h2>
+  {% if ngo.audit_history %}
+    <table class="data-table">
+      <thead>
+        <tr>
+          <th>Timestamp</th>
+          <th>Action</th>
+          <th>Transition</th>
+          <th>Notes</th>
+        </tr>
+      </thead>
+      <tbody>
+        {% for entry in ngo.audit_history %}
+          <tr>
+            <td>{{ entry.created_at[:19] if entry.created_at else '-' }}</td>
+            <td>{{ entry.action }}</td>
+            <td>{{ entry.previous_status or 'NEW' }} &rarr; {{ entry.new_status }}</td>
+            <td>{{ entry.notes or '-' }}</td>
+          </tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  {% else %}
+    <p class="muted" style="margin-bottom:0;">No audit events recorded yet.</p>
+  {% endif %}
+</div>
+{% endblock %}

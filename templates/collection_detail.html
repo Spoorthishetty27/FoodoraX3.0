@@ -1,0 +1,103 @@
+{% extends "base.html" %}
+
+{% block title %}Collection #{{ collection.id }} — FoodoraX{% endblock %}
+
+{% block content %}
+<div class="dashboard-header">
+  <div>
+    <span class="role-badge">Collection: {{ collection.status }}</span>
+    <h1 style="margin-top:0.6rem; margin-bottom:0.2rem;">{{ collection.food_name }}</h1>
+    <p class="muted" style="margin:0;">
+      Donation #{{ collection.donation_id }} ({{ collection.donation_status }}) &middot;
+      NGO: {{ collection.ngo_name }} &middot;
+      Quantity: {{ collection.quantity }} {{ collection.quantity_unit }}
+    </p>
+  </div>
+  <a class="btn btn-secondary" href="{{ url_for('pages.donation_detail_page', donation_id=collection.donation_id) }}">View Donation Details</a>
+</div>
+
+<div class="safety-box">
+  <strong>Handover OTP &amp; Food Safety Notice</strong>
+  <p class="muted" style="margin:0.3rem 0 0;">
+    OTP handover verification confirms physical pickup only—it never certifies food as safe. Both donor and NGO staff must inspect food condition before distribution.
+  </p>
+</div>
+
+<div class="grid-3">
+  <div class="panel">
+    <p class="eyebrow">1. Pickup Schedule</p>
+    <p><strong>Scheduled at:</strong> {{ collection.scheduled_pickup_at or "Not scheduled yet" }}</p>
+    <p><strong>OTP Status:</strong> {{ "Active (hashed in DB)" if collection.otp_active else ("Verified" if collection.otp_verified_at else "Not generated") }}</p>
+    {% if collection.status in ['Scheduled', 'OTP_Pending'] %}
+      <form method="post" action="{{ url_for('pages.schedule_collection_page', collection_id=collection.id) }}" class="form-grid">
+        <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+        <div>
+          <label for="scheduled_pickup_at">Confirm Pickup Time (UTC ISO)</label>
+          <input id="scheduled_pickup_at" name="scheduled_pickup_at" type="datetime-local">
+        </div>
+        <div>
+          <label for="schedule_notes">Pickup Notes</label>
+          <input id="schedule_notes" name="notes" type="text" value="{{ collection.notes or '' }}">
+        </div>
+        <button type="submit" class="btn btn-primary">Schedule &amp; Generate OTP</button>
+      </form>
+    {% endif %}
+  </div>
+
+  <div class="panel">
+    <p class="eyebrow">2. OTP Handover Verification</p>
+    <p><strong>Collected at:</strong> {{ collection.collected_at or "Pending" }}</p>
+    <p><strong>Collected Qty:</strong> {{ collection.collected_quantity or "-" }} {{ collection.quantity_unit }}</p>
+    {% if collection.status in ['Scheduled', 'OTP_Pending'] %}
+      <form method="post" action="{{ url_for('pages.verify_collection_otp_page', collection_id=collection.id) }}" class="form-grid">
+        <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+        <div>
+          <label for="otp">Enter 6-Digit Handover OTP</label>
+          <input id="otp" name="otp" type="text" required placeholder="6-digit OTP">
+        </div>
+        <div>
+          <label for="collected_quantity">Collected Quantity ({{ collection.quantity_unit }})</label>
+          <input id="collected_quantity" name="collected_quantity" type="number" step="0.1" min="0.1" value="{{ collection.quantity }}">
+        </div>
+        <button type="submit" class="btn btn-primary">Verify OTP &amp; Mark Collected</button>
+      </form>
+    {% endif %}
+  </div>
+
+  <div class="panel">
+    <p class="eyebrow">3. Distribution &amp; Completion</p>
+    <p><strong>Distributed Qty:</strong> {{ collection.distributed_quantity or "-" }} {{ collection.quantity_unit }}</p>
+    <p><strong>Remaining Qty:</strong> {{ collection.remaining_quantity if collection.remaining_quantity is not none else "-" }}</p>
+    <p><strong>Completed at:</strong> {{ collection.completed_at or "Pending" }}</p>
+
+    {% if collection.status == 'Collected' and current_user.role in ['ngo', 'admin'] %}
+      <form method="post" action="{{ url_for('pages.distribute_collection_page', collection_id=collection.id) }}" class="form-grid">
+        <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+        <div>
+          <label for="distributed_quantity">Distributed Quantity (max {{ collection.collected_quantity }})</label>
+          <input id="distributed_quantity" name="distributed_quantity" type="number" step="0.1" min="0.1" max="{{ collection.collected_quantity }}" value="{{ collection.collected_quantity }}" required>
+        </div>
+        <div>
+          <label for="dist_notes">Distribution Notes</label>
+          <input id="dist_notes" name="notes" type="text" placeholder="Community kitchen / shelter distribution">
+        </div>
+        <button type="submit" class="btn btn-primary">Confirm Distribution &amp; Complete</button>
+      </form>
+    {% endif %}
+
+    {% if collection.status in ['Scheduled', 'OTP_Pending', 'Collected'] %}
+      <hr style="border:0; border-top:1px solid var(--border); margin:1rem 0;">
+      <form method="post" action="{{ url_for('pages.fail_collection_page', collection_id=collection.id) }}" class="form-grid">
+        <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+        <div>
+          <label for="reason">Record Failure Reason (if pickup failed)</label>
+          <input id="reason" name="reason" type="text" required placeholder="e.g. Donor closed early or spoiled food">
+        </div>
+        <button type="submit" class="btn btn-secondary">Mark Collection Failed</button>
+      </form>
+    {% elif collection.failure_reason %}
+      <p><strong>Failure Reason:</strong> {{ collection.failure_reason }}</p>
+    {% endif %}
+  </div>
+</div>
+{% endblock %}

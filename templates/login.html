@@ -1,0 +1,292 @@
+{% extends "base.html" %}
+
+{% block title %}Sign In — FoodoraX{% endblock %}
+
+{% block content %}
+<div class="auth-wrapper panel">
+  <p class="eyebrow">Unified Account Access</p>
+  <h1>Sign in to FoodoraX</h1>
+  <p class="muted">
+    Sign in with a 6-digit OTP via Email or Phone Number, or use password sign-in.
+    Administrators use <a href="{{ url_for('pages.admin_login_page') }}">Two-Step Admin Verification</a>.
+  </p>
+
+  <!-- Unified OTP Login -->
+  <div id="otp-login-card" class="form-grid" style="margin-bottom:1.5rem;">
+    <div>
+      <label>Select Account Role</label>
+      <div class="tab-group" role="tablist" aria-label="Account Role">
+        <button type="button" class="tab-btn is-active" data-otp-role="ngo" id="role-tab-ngo">NGO Login</button>
+        <button type="button" class="tab-btn" data-otp-role="donor" id="role-tab-donor">Food Donor Login</button>
+      </div>
+    </div>
+
+    <div>
+      <label>Authentication Channel</label>
+      <div style="display:flex; gap:1.25rem; flex-wrap:wrap;">
+        <label style="font-weight:500; display:flex; align-items:center; gap:0.4rem; margin:0;">
+          <input type="radio" name="login_channel" value="email" checked id="channel-email">
+          Login via Email
+        </label>
+        <label style="font-weight:500; display:flex; align-items:center; gap:0.4rem; margin:0;">
+          <input type="radio" name="login_channel" value="phone" id="channel-phone">
+          Login via Phone Number
+        </label>
+      </div>
+    </div>
+
+    <div id="otp-login-alert" class="flash flash-error" style="display:none;"></div>
+
+    <!-- Step 1: Identifier Input -->
+    <div id="otp-step-1" class="form-grid">
+      <div id="identifier-email-group">
+        <label for="otp-email-input">Official Email Address</label>
+        <input id="otp-email-input" type="email" placeholder="org@example.org" autocomplete="email">
+      </div>
+      <div id="identifier-phone-group" style="display:none;">
+        <label for="otp-phone-input">Phone Number (+91)</label>
+        <div style="display:grid; grid-template-columns:80px 1fr; gap:0.5rem;">
+          <input type="text" value="+91" readonly aria-label="Country code">
+          <input id="otp-phone-input" type="tel" placeholder="9876543210" autocomplete="tel">
+        </div>
+      </div>
+      <div>
+        <button type="button" id="btn-send-login-otp" class="btn btn-primary">Send Login OTP</button>
+      </div>
+    </div>
+
+    <!-- Step 2: 6-Box OTP Verification -->
+    <div id="otp-step-2" class="form-grid" style="display:none; border-top:1px solid var(--border); padding-top:1rem;">
+      <p id="otp-sent-label" class="muted" style="margin:0;"></p>
+      <div id="login-demo-otp-box" class="demo-otp-box" style="display:none;"></div>
+      <div>
+        <label for="otp-box-0">6-Digit Verification Code</label>
+        <div class="otp-digit-grid" id="login-otp-boxes">
+          {% for i in range(6) %}
+            <input type="text" inputmode="numeric" maxlength="1" class="otp-digit-box" id="otp-box-{{ i }}" aria-label="OTP digit {{ i + 1 }}">
+          {% endfor %}
+        </div>
+      </div>
+      <div style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:0.75rem;">
+        <span id="login-resend-timer" class="muted">Resend OTP in 00:60</span>
+        <button type="button" id="btn-resend-login-otp" class="btn btn-secondary" disabled>Resend OTP</button>
+      </div>
+      <div style="display:flex; gap:0.75rem; flex-wrap:wrap;">
+        <button type="button" id="btn-verify-login-otp" class="btn btn-primary">Verify &amp; Sign In</button>
+        <button type="button" id="btn-change-identifier" class="btn btn-secondary">Change email/phone number</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Standard Email + Password Fallback -->
+  <details style="border-top:1px solid var(--border); padding-top:1rem;">
+    <summary style="cursor:pointer; color:var(--accent); font-weight:600;">Sign in with Email &amp; Password instead</summary>
+    <form method="post" action="{{ url_for('pages.login_page') }}" class="form-grid" style="margin-top:1rem;">
+      <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+      {% if request.args.get('next') %}
+        <input type="hidden" name="next" value="{{ request.args.get('next') }}">
+      {% endif %}
+      <div>
+        <label for="email">Email Address</label>
+        <input id="email" name="email" type="email" value="{{ email or '' }}" required autocomplete="email">
+      </div>
+      <div>
+        <label for="password">Password</label>
+        <input id="password" name="password" type="password" required autocomplete="current-password">
+      </div>
+      <div style="display:flex; align-items:center; gap:0.5rem;">
+        <input id="remember" name="remember" type="checkbox" style="width:auto;">
+        <label for="remember" style="margin:0; font-weight:400;">Keep me signed in on this device</label>
+      </div>
+      <button type="submit" class="btn btn-secondary">Sign In with Password</button>
+    </form>
+  </details>
+
+  <p class="muted" style="margin-top:1.25rem; margin-bottom:0;">
+    New to FoodoraX?
+    <a href="{{ url_for('pages.register_ngo_page') }}">Register NGO (2-Hr SLA)</a> &middot;
+    <a href="{{ url_for('pages.register_donor_page') }}">Register Food Donor</a>
+  </p>
+</div>
+{% endblock %}
+
+{% block scripts %}
+<script>
+(function () {
+  const csrfToken = document.querySelector('meta[name="csrf-token"]')?.getAttribute("content") || "";
+  let selectedRole = "ngo";
+  let selectedChannel = "email";
+  let activeIdentifier = "";
+  let resendTimer = null;
+
+  const alertBox = document.getElementById("otp-login-alert");
+  const step1 = document.getElementById("otp-step-1");
+  const step2 = document.getElementById("otp-step-2");
+  const emailGroup = document.getElementById("identifier-email-group");
+  const phoneGroup = document.getElementById("identifier-phone-group");
+  const emailInput = document.getElementById("otp-email-input");
+  const phoneInput = document.getElementById("otp-phone-input");
+  const sendBtn = document.getElementById("btn-send-login-otp");
+  const verifyBtn = document.getElementById("btn-verify-login-otp");
+  const resendBtn = document.getElementById("btn-resend-login-otp");
+  const changeBtn = document.getElementById("btn-change-identifier");
+  const sentLabel = document.getElementById("otp-sent-label");
+  const timerEl = document.getElementById("login-resend-timer");
+  const boxes = Array.from(document.querySelectorAll("#login-otp-boxes .otp-digit-box"));
+
+  function showAlert(msg) {
+    alertBox.textContent = msg;
+    alertBox.style.display = msg ? "block" : "none";
+  }
+
+  document.querySelectorAll("[data-otp-role]").forEach((btn) => {
+    btn.addEventListener("click", () => {
+      selectedRole = btn.getAttribute("data-otp-role");
+      document.querySelectorAll("[data-otp-role]").forEach((b) => b.classList.remove("is-active"));
+      btn.classList.add("is-active");
+      showAlert("");
+    });
+  });
+
+  document.querySelectorAll('input[name="login_channel"]').forEach((radio) => {
+    radio.addEventListener("change", () => {
+      selectedChannel = radio.value;
+      emailGroup.style.display = selectedChannel === "email" ? "block" : "none";
+      phoneGroup.style.display = selectedChannel === "phone" ? "block" : "none";
+      showAlert("");
+    });
+  });
+
+  boxes.forEach((box, idx) => {
+    box.addEventListener("input", () => {
+      box.value = box.value.replace(/\D/g, "").slice(0, 1);
+      if (box.value && idx < boxes.length - 1) boxes[idx + 1].focus();
+    });
+    box.addEventListener("keydown", (ev) => {
+      if (ev.key === "Backspace" && !box.value && idx > 0) boxes[idx - 1].focus();
+    });
+  });
+
+  function startResendCountdown() {
+    clearInterval(resendTimer);
+    let secs = 60;
+    resendBtn.disabled = true;
+    timerEl.textContent = `Resend OTP in 00:${String(secs).padStart(2, "0")}`;
+    resendTimer = setInterval(() => {
+      secs -= 1;
+      if (secs <= 0) {
+        clearInterval(resendTimer);
+        timerEl.textContent = "You can request a new OTP now.";
+        resendBtn.disabled = false;
+      } else {
+        timerEl.textContent = `Resend OTP in 00:${String(secs).padStart(2, "0")}`;
+      }
+    }, 1000);
+  }
+
+  async function requestLoginOtp() {
+    showAlert("");
+    activeIdentifier =
+      selectedChannel === "email"
+        ? (emailInput.value || "").trim()
+        : "+91" + (phoneInput.value || "").replace(/\D/g, "").slice(-10);
+
+    if (!activeIdentifier || activeIdentifier === "+91") {
+      showAlert("Please enter your registered " + selectedChannel + ".");
+      return;
+    }
+
+    sendBtn.disabled = true;
+    sendBtn.textContent = "Sending OTP...";
+    try {
+      const res = await fetch("/api/auth/login-otp/send", {
+        method: "POST",
+        headers: { "Content-Type": "application/json", "X-CSRFToken": csrfToken },
+        body: JSON.stringify({
+          role: selectedRole,
+          channel: selectedChannel,
+          identifier: activeIdentifier,
+        }),
+      });
+      const body = await res.json();
+      if (!res.ok) {
+        showAlert((body.error && body.error.message) || "Unable to send login OTP.");
+        return;
+      }
+      step1.style.display = "none";
+      step2.style.display = "grid";
+      sentLabel.textContent = `Enter the 6-digit verification code sent to ${activeIdentifier}`;
+      const demoBox = document.getElementById("login-demo-otp-box");
+      if (demoBox) {
+        if (body.demo_otp) {
+          demoBox.style.display = "flex";
+          demoBox.innerHTML =
+            `<span><strong>&#9889; Local Demo Mode:</strong> Your OTP is <strong style="color:var(--accent); letter-spacing:0.08em;">${body.demo_otp}</strong> (no SMS/email gateway configured)</span>` +
+            `<button type="button" class="btn btn-secondary btn-sm" id="btn-autofill-login-otp">Auto-fill OTP</button>`;
+          document.getElementById("btn-autofill-login-otp")?.addEventListener("click", () => {
+            String(body.demo_otp).split("").forEach((d, idx) => {
+              if (boxes[idx]) boxes[idx].value = d;
+            });
+          });
+        } else {
+          demoBox.style.display = "none";
+          demoBox.innerHTML = "";
+        }
+      }
+      boxes.forEach((b) => (b.value = ""));
+      boxes[0].focus();
+      startResendCountdown();
+    } catch (_err) {
+      showAlert("Network error while requesting OTP.");
+    } finally {
+      sendBtn.disabled = false;
+      sendBtn.textContent = "Send Login OTP";
+    }
+  }
+
+  sendBtn.addEventListener("click", requestLoginOtp);
+  resendBtn.addEventListener("click", requestLoginOtp);
+
+  changeBtn.addEventListener("click", () => {
+    clearInterval(resendTimer);
+    step2.style.display = "none";
+    step1.style.display = "grid";
+    showAlert("");
+  });
+
+  verifyBtn.addEventListener("click", async () => {
+    showAlert("");
+    const otp = boxes.map((b) => b.value).join("");
+    if (otp.length !== 6) {
+      showAlert("Enter all 6 digits of your verification code.");
+      return;
+    }
+    verifyBtn.disabled = true;
+    verifyBtn.textContent = "Verifying...";
+    try {
+      const res = await fetch("/api/auth/login-otp/verify", {
+        method: "POST",
+        headers: { "Content-Type": "application/json", "X-CSRFToken": csrfToken },
+        body: JSON.stringify({
+          role: selectedRole,
+          channel: selectedChannel,
+          identifier: activeIdentifier,
+          otp: otp,
+        }),
+      });
+      const body = await res.json();
+      if (!res.ok) {
+        showAlert((body.error && body.error.message) || "Invalid or expired OTP.");
+        return;
+      }
+      window.location.href = body.redirect_url || "/dashboard";
+    } catch (_err) {
+      showAlert("Network error while verifying OTP.");
+    } finally {
+      verifyBtn.disabled = false;
+      verifyBtn.textContent = "Verify & Sign In";
+    }
+  });
+})();
+</script>
+{% endblock %}

@@ -1,0 +1,48 @@
+{% extends "base.html" %}
+
+{% block title %}Notifications — FoodoraX{% endblock %}
+
+{% block content %}
+<div class="dashboard-header">
+  <div>
+    <span class="role-badge">Unread: {{ unread_count }}</span>
+    <h1 style="margin-top:0.6rem; margin-bottom:0.2rem;">Notification Centre</h1>
+    <p class="muted" style="margin:0;">In-app updates for matches, pickups, handovers, and NGO verification.</p>
+  </div>
+  {% if unread_count > 0 %}
+    <form method="post" action="{{ url_for('pages.notifications_page') }}">
+      <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+      <input type="hidden" name="action" value="read_all">
+      <button type="submit" class="btn btn-secondary">Mark All Read</button>
+    </form>
+  {% endif %}
+</div>
+
+<div class="panel">
+  {% if notifications %}
+    <div class="ngo-list" style="margin-top:0;">
+      {% for item in notifications %}
+        <div class="ngo-item" style="{{ 'border-left: 4px solid var(--terracotta);' if not item.is_read else '' }}">
+          <div style="display:flex; justify-content:space-between; gap:1rem; flex-wrap:wrap;">
+            <div>
+              <strong>{{ item.title }}</strong>
+              <span class="status-pill">{{ item.category }}</span>
+              <p style="margin:0.4rem 0 0;">{{ item.message }}</p>
+              <p class="muted" style="margin:0.3rem 0 0; font-size:0.82rem;">{{ item.created_at[:19] if item.created_at else '' }}</p>
+            </div>
+            {% if not item.is_read %}
+              <form method="post" action="{{ url_for('pages.notifications_page') }}">
+                <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+                <input type="hidden" name="notification_id" value="{{ item.id }}">
+                <button type="submit" class="btn btn-secondary">Mark Read</button>
+              </form>
+            {% endif %}
+          </div>
+        </div>
+      {% endfor %}
+    </div>
+  {% else %}
+    <p class="muted" style="margin:0;">No notifications recorded for your account yet.</p>
+  {% endif %}
+</div>
+{% endblock %}

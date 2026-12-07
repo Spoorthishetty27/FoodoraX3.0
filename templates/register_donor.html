@@ -1,0 +1,352 @@
+{% extends "base.html" %}
+
+{% block title %}Food Donor Onboarding — FoodoraX{% endblock %}
+
+{% block head_extra %}
+<link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" crossorigin="">
+{% endblock %}
+
+{% block content %}
+<div class="auth-wrapper panel" style="max-width:820px;">
+  <p class="eyebrow">Food Donor / Hotel Onboarding</p>
+  <h1>Register Your Kitchen or Hotel</h1>
+
+  {% if submitted %}
+    <div class="wizard-steps">
+      <div class="wizard-step is-done">1. Business &amp; GPS</div>
+      <div class="wizard-step is-done">2. Dual OTP</div>
+      <div class="wizard-step is-done">3. Business Proof</div>
+      <div class="wizard-step is-active">4. Under Verification</div>
+    </div>
+    <div class="panel" style="background:var(--bg-main);">
+      <span class="status-pill" style="margin-bottom:0.75rem;">ACCOUNT_UNDER_VERIFICATION</span>
+      <h2>Account Under Verification</h2>
+      <p>
+        Thank you for registering <strong>{{ donor_profile.business_name }}</strong>. Your business
+        documents and verified contact details are queued for administrator approval. Surplus food
+        listing will unlock as soon as verification completes.
+      </p>
+      <div style="display:flex; gap:0.75rem; flex-wrap:wrap; margin-top:1rem;">
+        <a class="btn btn-primary" href="{{ url_for('pages.login_page') }}">Sign In via OTP</a>
+        <a class="btn btn-secondary" href="{{ url_for('pages.index') }}">Back to Home</a>
+      </div>
+    </div>
+  {% else %}
+    <div class="wizard-steps">
+      <div class="wizard-step is-active" data-step-indicator="1">1. Business &amp; Map</div>
+      <div class="wizard-step" data-step-indicator="2">2. Dual OTP</div>
+      <div class="wizard-step" data-step-indicator="3">3. FSSAI &amp; Password</div>
+      <div class="wizard-step" data-step-indicator="4">4. Confirmation</div>
+    </div>
+
+    <div id="donor-wizard-alert" class="flash flash-error" style="display:none;"></div>
+    <div id="password-inline-alert" class="flash flash-error" style="display:none;"></div>
+
+    <form method="post" action="{{ url_for('pages.register_donor_page') }}" enctype="multipart/form-data" id="donor-onboarding-form" class="form-grid">
+      <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+      <input type="hidden" id="latitude" name="latitude" value="{{ form_data.get('latitude', '') }}">
+      <input type="hidden" id="longitude" name="longitude" value="{{ form_data.get('longitude', '') }}">
+      <input type="hidden" id="location_accuracy_meters" name="location_accuracy_meters" value="{{ form_data.get('location_accuracy_meters', '') }}">
+      <input type="hidden" id="formatted_address" name="formatted_address" value="{{ form_data.get('formatted_address', '') }}">
+
+      <!-- Step 1: Business Profile + Interactive GPS / Map Pin -->
+      <div class="wizard-pane form-grid" id="donor-step-1">
+        <div class="form-row-2">
+          <div>
+            <label for="business_name">Hotel / Restaurant / Canteen Name</label>
+            <input id="business_name" name="business_name" type="text" value="{{ form_data.get('business_name', '') }}" required>
+          </div>
+          <div>
+            <label for="website_url">Website URL (optional)</label>
+            <input id="website_url" name="website_url" type="url" value="{{ form_data.get('website_url', '') }}" placeholder="https://example.com">
+          </div>
+        </div>
+
+        <div class="form-row-2">
+          <div>
+            <label for="address">Physical Street Address</label>
+            <input id="address" name="address" type="text" value="{{ form_data.get('address', '') }}" required>
+          </div>
+          <div>
+            <label for="pincode">6-Digit Pincode</label>
+            <input id="pincode" name="pincode" type="text" value="{{ form_data.get('pincode', '') }}" required>
+          </div>
+        </div>
+
+        <div>
+          <label for="landmark_notes">Landmark / Pickup Gate Note</label>
+          <input id="landmark_notes" name="landmark_notes" type="text" value="{{ form_data.get('landmark_notes', '') }}" placeholder="e.g. Side service gate near loading bay">
+        </div>
+
+        <div class="panel" style="background:var(--bg-main);">
+          <div style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:0.5rem; margin-bottom:0.65rem;">
+            <strong>Pin Exact Pickup Spot</strong>
+            <button type="button" class="btn btn-secondary" id="btn-gps-locate">Use Current Location (GPS)</button>
+          </div>
+          <div style="display:grid; grid-template-columns:1fr auto; gap:0.5rem; margin-bottom:0.65rem;">
+            <input id="geo-search-query" type="text" placeholder="Search area, street, or pincode to snap map pin">
+            <button type="button" class="btn btn-secondary" id="btn-geo-search">Find</button>
+          </div>
+          <div id="picker-map" class="map-canvas" style="height:260px;"></div>
+          <p id="picker-status" class="muted" style="margin:0.5rem 0 0;">Click map, drag marker, or use GPS to lock coordinates.</p>
+        </div>
+
+        <div>
+          <button type="button" class="btn btn-primary" id="btn-donor-next-1">Continue to Dual OTP Verification &rarr;</button>
+        </div>
+      </div>
+
+      <!-- Step 2: Dual OTP Verification -->
+      <div class="wizard-pane form-grid" id="donor-step-2" style="display:none;">
+        <div class="panel" style="background:var(--bg-main);">
+          <div style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:0.5rem;">
+            <label for="business_email" style="margin:0;">Business Email Verification</label>
+            <span id="d-email-verified-badge" class="status-pill" style="display:none;">Verified</span>
+          </div>
+          <div style="display:grid; grid-template-columns:1fr auto; gap:0.5rem; margin-top:0.5rem;">
+            <input id="business_email" name="business_email" type="email" value="{{ form_data.get('business_email', '') }}" required>
+            <button type="button" class="btn btn-secondary" id="btn-d-send-email">Send OTP</button>
+          </div>
+          <div id="d-email-inline" style="display:none; margin-top:0.75rem;">
+            <div style="display:grid; grid-template-columns:1fr auto; gap:0.5rem;">
+              <input id="d_email_otp" type="text" maxlength="6" inputmode="numeric" placeholder="6-digit Email OTP">
+              <button type="button" class="btn btn-primary" id="btn-d-verify-email">Verify Email</button>
+            </div>
+            <div id="d-email-demo-otp" class="demo-otp-box" style="display:none;"></div>
+          </div>
+        </div>
+
+        <div class="panel" style="background:var(--bg-main);">
+          <div style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:0.5rem;">
+            <label for="official_phone" style="margin:0;">Official Contact Number Verification</label>
+            <span id="d-phone-verified-badge" class="status-pill" style="display:none;">Verified</span>
+          </div>
+          <div style="display:grid; grid-template-columns:1fr auto; gap:0.5rem; margin-top:0.5rem;">
+            <input id="official_phone" name="official_phone" type="tel" value="{{ form_data.get('official_phone', '') }}" placeholder="+919876543210" required>
+            <button type="button" class="btn btn-secondary" id="btn-d-send-phone">Send OTP</button>
+          </div>
+          <div id="d-phone-inline" style="display:none; margin-top:0.75rem;">
+            <div style="display:grid; grid-template-columns:1fr auto; gap:0.5rem;">
+              <input id="d_phone_otp" type="text" maxlength="6" inputmode="numeric" placeholder="6-digit Phone OTP">
+              <button type="button" class="btn btn-primary" id="btn-d-verify-phone">Verify Phone</button>
+            </div>
+            <div id="d-phone-demo-otp" class="demo-otp-box" style="display:none;"></div>
+          </div>
+        </div>
+
+        <div style="display:flex; gap:0.75rem; flex-wrap:wrap;">
+          <button type="button" class="btn btn-secondary" id="btn-donor-back-2">&larr; Back</button>
+          <button type="button" class="btn btn-primary" id="btn-donor-next-2" disabled>Continue to Evidence Upload &rarr;</button>
+        </div>
+      </div>
+
+      <!-- Step 3: Business Proof & Strict Password -->
+      <div class="wizard-pane form-grid" id="donor-step-3" style="display:none;">
+        <div>
+          <label for="business_proof_doc">Business Verification Document (FSSAI License / GST / Trade License &le; 5MB)</label>
+          <input id="business_proof_doc" name="business_proof_doc" type="file" accept=".pdf,.png,.jpg,.jpeg" required>
+          <div id="donor-doc-preview" class="muted" style="margin-top:0.35rem;">No file selected.</div>
+        </div>
+
+        <div class="form-row-2">
+          <div>
+            <label for="password">Create Password (8-15 chars)</label>
+            <input id="password" name="password" type="password" minlength="8" maxlength="15" required autocomplete="new-password">
+          </div>
+          <div>
+            <label for="confirm_password">Confirm Password</label>
+            <input id="confirm_password" name="confirm_password" type="password" minlength="8" maxlength="15" required autocomplete="new-password">
+          </div>
+        </div>
+
+        <ul class="pw-checklist">
+          <li class="pw-rule" id="pw-rule-len"><span class="pw-check-icon">[ ]</span> 8 to 15 characters long</li>
+          <li class="pw-rule" id="pw-rule-upper"><span class="pw-check-icon">[ ]</span> At least one uppercase letter</li>
+          <li class="pw-rule" id="pw-rule-digit"><span class="pw-check-icon">[ ]</span> At least one number</li>
+          <li class="pw-rule" id="pw-rule-special"><span class="pw-check-icon">[ ]</span> At least one special character</li>
+          <li class="pw-rule" id="pw-rule-match"><span class="pw-check-icon">[ ]</span> Confirm Password matches</li>
+        </ul>
+
+        <div style="display:flex; gap:0.75rem; flex-wrap:wrap;">
+          <button type="button" class="btn btn-secondary" id="btn-donor-back-3">&larr; Back</button>
+          <button type="submit" class="btn btn-primary" id="submit-btn" disabled>Submit Donor Application</button>
+        </div>
+      </div>
+    </form>
+  {% endif %}
+</div>
+{% endblock %}
+
+{% block scripts %}
+<script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js" crossorigin=""></script>
+<script src="{{ url_for('static', filename='js/location_picker.js') }}"></script>
+<script src="{{ url_for('static', filename='js/password_validation.js') }}"></script>
+<script>
+(function () {
+  const form = document.getElementById("donor-onboarding-form");
+  if (!form) return;
+
+  const csrfToken = document.querySelector('meta[name="csrf-token"]')?.getAttribute("content") || "";
+  const alertBox = document.getElementById("donor-wizard-alert");
+  let emailVerified = {{ 'true' if email_verified else 'false' }};
+  let phoneVerified = {{ 'true' if phone_verified else 'false' }};
+
+  if (emailVerified) {
+    const b = document.getElementById("d-email-verified-badge");
+    if (b) { b.style.display = "inline-block"; b.classList.add("status-verified"); b.textContent = "Verified [ok]"; }
+  }
+  if (phoneVerified) {
+    const b = document.getElementById("d-phone-verified-badge");
+    if (b) { b.style.display = "inline-block"; b.classList.add("status-verified"); b.textContent = "Verified [ok]"; }
+  }
+  if (emailVerified && phoneVerified) {
+    const nxt = document.getElementById("btn-donor-next-2");
+    if (nxt) nxt.disabled = false;
+  }
+
+  const pickerMap = window.initFoodoraXLocationPicker({
+    tileUrl: {{ map_config.tile_url|tojson }},
+    attribution: {{ map_config.attribution|tojson }},
+    defaultLat: {{ map_config.default_lat }},
+    defaultLon: {{ map_config.default_lon }},
+    overwriteAddress: true,
+  });
+
+  function showAlert(msg) {
+    alertBox.textContent = msg;
+    alertBox.style.display = msg ? "block" : "none";
+  }
+
+  function showStep(n) {
+    [1, 2, 3].forEach((i) => {
+      document.getElementById("donor-step-" + i).style.display = i === n ? "grid" : "none";
+      const ind = document.querySelector(`[data-step-indicator="${i}"]`);
+      if (ind) {
+        ind.classList.remove("is-active", "is-done");
+        if (i < n) ind.classList.add("is-done");
+        if (i === n) ind.classList.add("is-active");
+      }
+    });
+    if (n === 1 && pickerMap) setTimeout(() => pickerMap.invalidateSize(), 150);
+    showAlert("");
+  }
+
+  document.getElementById("btn-donor-next-1")?.addEventListener("click", () => {
+    if (!document.getElementById("business_name").value.trim() || !document.getElementById("address").value.trim() || !document.getElementById("pincode").value.trim()) {
+      showAlert("Enter Business Name, Physical Street Address, and Pincode.");
+      return;
+    }
+    showStep(2);
+  });
+  document.getElementById("btn-donor-back-2")?.addEventListener("click", () => showStep(1));
+  document.getElementById("btn-donor-next-2")?.addEventListener("click", () => showStep(3));
+  document.getElementById("btn-donor-back-3")?.addEventListener("click", () => showStep(2));
+
+  async function sendOtp(type, inputId, inlineId, demoId, codeId, btnEl) {
+    showAlert("");
+    const identifier = (document.getElementById(inputId).value || "").trim();
+    if (!identifier) {
+      showAlert(`Enter your ${type} first.`);
+      return;
+    }
+    if (btnEl) { btnEl.disabled = true; btnEl.textContent = "Sending..."; }
+    try {
+      const res = await fetch("/api/auth/send-otp", {
+        method: "POST",
+        headers: { "Content-Type": "application/json", "X-CSRFToken": csrfToken },
+        body: JSON.stringify({ identifier, type, purpose: "registration" }),
+      });
+      const body = await res.json();
+      if (!res.ok) {
+        showAlert((body.error && body.error.message) || "Unable to send OTP.");
+        return;
+      }
+      document.getElementById(inlineId).style.display = "block";
+      const demoBox = document.getElementById(demoId);
+      if (demoBox) {
+        if (body.demo_otp) {
+          demoBox.style.display = "flex";
+          demoBox.innerHTML =
+            `<span><strong>&#9889; Local Demo Mode:</strong> Your ${type} OTP is <strong style="color:var(--accent); letter-spacing:0.08em;">${body.demo_otp}</strong></span>` +
+            `<button type="button" class="btn btn-secondary btn-sm">Auto-fill</button>`;
+          demoBox.querySelector("button")?.addEventListener("click", () => {
+            const c = document.getElementById(codeId);
+            if (c) c.value = body.demo_otp;
+          });
+        } else {
+          demoBox.style.display = "none";
+        }
+      }
+    } catch (_err) {
+      showAlert("Network error while sending OTP.");
+    } finally {
+      if (btnEl) { btnEl.disabled = false; btnEl.textContent = "Send OTP"; }
+    }
+  }
+
+  async function verifyOtp(type, inputId, codeId, badgeId, btnEl) {
+    showAlert("");
+    const identifier = (document.getElementById(inputId).value || "").trim();
+    const otp = (document.getElementById(codeId).value || "").trim();
+    if (!otp) {
+      showAlert("Enter the 6-digit verification code.");
+      return;
+    }
+    if (btnEl) { btnEl.disabled = true; }
+    try {
+      const res = await fetch("/api/auth/verify-otp", {
+        method: "POST",
+        headers: { "Content-Type": "application/json", "X-CSRFToken": csrfToken },
+        body: JSON.stringify({ identifier, type, otp, purpose: "registration" }),
+      });
+      const body = await res.json();
+      if (!res.ok) {
+        showAlert((body.error && body.error.message) || "Invalid OTP.");
+        return;
+      }
+      const badge = document.getElementById(badgeId);
+      badge.style.display = "inline-block";
+      badge.classList.add("status-verified");
+      badge.textContent = "Verified [ok]";
+      if (type === "email") emailVerified = true;
+      if (type === "phone") phoneVerified = true;
+      document.getElementById("btn-donor-next-2").disabled = !(emailVerified && phoneVerified);
+    } catch (_err) {
+      showAlert("Network error while verifying OTP.");
+    } finally {
+      if (btnEl) { btnEl.disabled = false; }
+    }
+  }
+
+  document.getElementById("btn-d-send-email")?.addEventListener("click", (ev) =>
+    sendOtp("email", "business_email", "d-email-inline", "d-email-demo-otp", "d_email_otp", ev.currentTarget)
+  );
+  document.getElementById("btn-d-verify-email")?.addEventListener("click", (ev) =>
+    verifyOtp("email", "business_email", "d_email_otp", "d-email-verified-badge", ev.currentTarget)
+  );
+  document.getElementById("btn-d-send-phone")?.addEventListener("click", (ev) =>
+    sendOtp("phone", "official_phone", "d-phone-inline", "d-phone-demo-otp", "d_phone_otp", ev.currentTarget)
+  );
+  document.getElementById("btn-d-verify-phone")?.addEventListener("click", (ev) =>
+    verifyOtp("phone", "official_phone", "d_phone_otp", "d-phone-verified-badge", ev.currentTarget)
+  );
+
+  const proofInput = document.getElementById("business_proof_doc");
+  const proofPreview = document.getElementById("donor-doc-preview");
+  proofInput?.addEventListener("change", () => {
+    const f = proofInput.files && proofInput.files[0];
+    if (!f) return;
+    if (f.size > 5 * 1024 * 1024) {
+      showAlert("File exceeds 5MB limit.");
+      proofInput.value = "";
+      return;
+    }
+    proofPreview.textContent = `Ready: ${f.name} (${Math.round(f.size / 1024)} KB)`;
+  });
+
+  if (window.initStrictPasswordChecklist) {
+    window.initStrictPasswordChecklist({ formId: "donor-onboarding-form" });
+  }
+})();
+</script>
+{% endblock %}

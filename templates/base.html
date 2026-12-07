@@ -1,0 +1,157 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <meta name="csrf-token" content="{{ csrf_token() }}">
+  <title>{% block title %}FoodoraX — Speak. Connect. Share.{% endblock %}</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@400;500;700;800&family=Plus+Jakarta+Sans:wght@400;500;600;700&family=Syne:wght@500;600;700;800&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="{{ url_for('static', filename='css/style.css') }}">
+  {% block head_extra %}{% endblock %}
+</head>
+<body class="fx-grain">
+  <a class="skip-link" href="#main-content">Skip to main content</a>
+
+  <header class="site-header">
+    <div class="container nav-bar">
+      <a class="brand" href="{{ url_for('pages.index') }}">
+        <span class="brand-mark" aria-hidden="true">
+          <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="#0B0D11" stroke-width="2.3" stroke-linecap="round" stroke-linejoin="round">
+            <path d="M8 3v2M12 2v3M16 3v2" />
+            <path d="M4 11h16a8 8 0 0 1-16 0Z" />
+            <path d="M7 19h10" />
+          </svg>
+        </span>
+        <span>
+          <span class="brand-name font-display">FoodoraX</span>
+          <span class="brand-tagline font-mono">Speak. Connect. Share.</span>
+        </span>
+      </a>
+
+      <button
+        type="button"
+        class="nav-toggle font-mono"
+        id="nav-toggle"
+        aria-expanded="false"
+        aria-controls="primary-nav"
+        aria-label="Toggle navigation menu"
+      >
+        MENU
+      </button>
+
+      <nav class="nav-links" id="primary-nav" aria-label="Primary Navigation">
+        <a href="{{ url_for('pages.index') }}">Home</a>
+        <a href="{{ url_for('pages.index') }}#for-donors">For Donors</a>
+        <a href="{{ url_for('pages.index') }}#for-ngos">For NGOs</a>
+        <a href="{{ url_for('pages.impact_page') }}" class="nav-highlight">Impact</a>
+        <a href="{{ url_for('pages.map_page') }}">Map</a>
+        {% if current_user.is_authenticated %}
+          {% if current_user.role == 'donor' %}
+            <a href="{{ url_for('pages.donor_dashboard') }}">Donor Hub</a>
+            <a href="{{ url_for('pages.create_donation_page') }}">Donate Food</a>
+          {% elif current_user.role == 'ngo' %}
+            <a href="{{ url_for('pages.ngo_dashboard') }}">NGO Hub</a>
+          {% elif current_user.role == 'admin' %}
+            <a href="{{ url_for('pages.admin_dashboard') }}">Admin Hub</a>
+            <a href="{{ url_for('pages.admin_verifications_page') }}">Approvals</a>
+          {% endif %}
+          <a href="{{ url_for('pages.donations_list_page') }}">Donations</a>
+          <a href="{{ url_for('pages.notifications_page') }}">Notifications</a>
+          <form class="inline-form" method="post" action="{{ url_for('pages.logout_page') }}">
+            <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+            <button type="submit" class="btn btn-ghost-light">Sign Out ({{ current_user.role|upper }})</button>
+          </form>
+        {% else %}
+          <a href="{{ url_for('pages.donor_dashboard') }}">Donor Hub</a>
+          <a href="{{ url_for('pages.login_page') }}">Sign In</a>
+          <a class="btn btn-primary" href="{{ url_for('pages.register_page') }}">Get Started &nearr;</a>
+        {% endif %}
+      </nav>
+    </div>
+  </header>
+
+  <main id="main-content" class="main-content">
+    <div class="container">
+      {% with messages = get_flashed_messages(with_categories=true) %}
+        {% if messages %}
+          <div class="flash-stack" role="status" aria-live="polite">
+            {% for category, message in messages %}
+              <div class="flash flash-{{ category }}">{{ message }}</div>
+            {% endfor %}
+          </div>
+        {% endif %}
+      {% endwith %}
+    </div>
+
+    {% block page_shell %}
+      <div class="container">
+        {% block content %}{% endblock %}
+      </div>
+    {% endblock %}
+  </main>
+
+  <footer class="site-footer" id="contact">
+    <div class="container footer-grid">
+      <div>
+        <div class="footer-brand-row">
+          <span class="brand-mark brand-mark-lg" aria-hidden="true">
+            <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="#0B0D11" stroke-width="2.3" stroke-linecap="round" stroke-linejoin="round">
+              <path d="M8 3v2M12 2v3M16 3v2" />
+              <path d="M4 11h16a8 8 0 0 1-16 0Z" />
+              <path d="M7 19h10" />
+            </svg>
+          </span>
+          <div>
+            <div class="footer-brand font-display">FoodoraX</div>
+            <p class="footer-tagline font-mono">Speak. Connect. Share.</p>
+          </div>
+        </div>
+        <p class="footer-copy">
+          A civic surplus food redistribution platform connecting institutional kitchens,
+          restaurants, and canteens with verified NGOs using Express 2-hour verification,
+          GPS location matching, and transparent pickup coordination.
+        </p>
+      </div>
+
+      <div>
+        <h3 class="footer-heading font-mono">// Platform</h3>
+        <ul class="footer-links font-mono">
+          <li><a href="{{ url_for('pages.register_donor_page') }}">Donate surplus &nearr;</a></li>
+          <li><a href="{{ url_for('pages.register_ngo_page') }}">NGO onboarding (2-hr SLA) &nearr;</a></li>
+          <li><a href="{{ url_for('pages.impact_page') }}">Impact ledger &nearr;</a></li>
+          <li><a href="{{ url_for('pages.map_page') }}">Live network map &nearr;</a></li>
+        </ul>
+      </div>
+
+      <div>
+        <h3 class="footer-heading font-mono">// Access</h3>
+        <ul class="footer-links font-mono">
+          {% if current_user.is_authenticated %}
+            <li><a href="{{ url_for('pages.dashboard_redirect') }}">My workspace &nearr;</a></li>
+            <li><a href="{{ url_for('pages.donations_list_page') }}">Active batches &nearr;</a></li>
+          {% else %}
+            <li><a href="{{ url_for('pages.register_page') }}">Donor &amp; NGO registration &nearr;</a></li>
+            <li><a href="{{ url_for('pages.login_page') }}">OTP account sign in &nearr;</a></li>
+          {% endif %}
+          <li><a href="{{ url_for('pages.admin_login_page') }}">Admin 2FA portal &nearr;</a></li>
+          <li><a href="{{ url_for('health_check') }}">System health JSON &nearr;</a></li>
+        </ul>
+      </div>
+    </div>
+
+    <div class="container">
+      <div class="fx-oversized-wordmark font-display" aria-hidden="true">FOODORAX</div>
+    </div>
+
+    <div class="container footer-bottom font-mono">
+      <span>&copy; 2026 FoodoraX &mdash; Built with Flask, SQLite &amp; OpenStreetMap.</span>
+      <span>Zero surplus to landfill &middot; Human food-safety inspection required.</span>
+    </div>
+  </footer>
+
+  <script src="{{ url_for('static', filename='js/main.js') }}"></script>
+  {% block scripts %}{% endblock %}
+</body>
+</html>

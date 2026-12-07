@@ -1,0 +1,23 @@
+# Core Web Framework
+Flask>=3.0
+Flask-Login>=0.6
+Flask-SQLAlchemy>=3.1
+SQLAlchemy>=2.0
+Flask-Migrate>=4.0
+Flask-WTF>=1.2
+Flask-Limiter>=3.5
+Werkzeug>=3.0
+python-dotenv>=1.0
+
+# HTTP, Geocoding & Location
+requests>=2.31
+geopy>=2.4
+
+# Testing
+pytest>=8.0
+
+# Optional External Service SDKs (uncomment when configuring Phases 8, 9, or PostgreSQL)
+# google-genai>=1.0
+# openai>=1.0
+# twilio>=9.0
+# psycopg2-binary>=2.9

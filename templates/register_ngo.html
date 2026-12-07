@@ -1,0 +1,412 @@
+{% extends "base.html" %}
+
+{% block title %}NGO Onboarding (Express 2-Hour SLA) — FoodoraX{% endblock %}
+
+{% block content %}
+<div class="auth-wrapper panel" style="max-width:780px;">
+  <p class="eyebrow">NGO Onboarding &amp; Certificate Verification</p>
+  <h1>Register Your NGO</h1>
+
+  <div class="sla-banner">
+    <strong>&#9889; Rapid Onboarding:</strong> Upload valid documentation for automated verification within 2 hours.
+  </div>
+
+  {% if submitted %}
+    <div class="wizard-steps">
+      <div class="wizard-step is-done">1. Org Details</div>
+      <div class="wizard-step is-done">2. Dual OTP</div>
+      <div class="wizard-step is-done">3. Certificates</div>
+      <div class="wizard-step is-active">4. Pending Review</div>
+    </div>
+
+    <div class="panel" style="background:var(--bg-main);">
+      <span class="status-pill" style="margin-bottom:0.75rem;">PENDING_ADMIN_REVIEW</span>
+      <h2>Application Submitted &mdash; Under Express Review</h2>
+      <p>
+        Thank you for submitting your NGO registration and verification certificate(s) for
+        <strong>{{ ngo_profile.org_name }}</strong>. Your documents will be verified and your NGO
+        will be officially registered under FoodoraX after verification is completed.
+      </p>
+      <p class="muted">
+        Surplus food claiming privileges will be unlocked automatically once approved.
+        Sign in via OTP or password to watch your live 2-hour verification countdown.
+      </p>
+      <div style="display:flex; gap:0.75rem; flex-wrap:wrap; margin-top:1rem;">
+        <a class="btn btn-primary" href="{{ url_for('pages.login_page') }}">Sign In to Track SLA</a>
+        <a class="btn btn-secondary" href="{{ url_for('pages.index') }}">Back to Home</a>
+      </div>
+    </div>
+  {% else %}
+    <div class="wizard-steps" id="ngo-wizard-steps">
+      <div class="wizard-step is-active" data-step-indicator="1">1. Org Details</div>
+      <div class="wizard-step" data-step-indicator="2">2. Dual OTP</div>
+      <div class="wizard-step" data-step-indicator="3">3. Docs &amp; Password</div>
+      <div class="wizard-step" data-step-indicator="4">4. Review SLA</div>
+    </div>
+
+    <div id="ngo-wizard-alert" class="flash flash-error" style="display:none;"></div>
+    <div id="password-inline-alert" class="flash flash-error" style="display:none;"></div>
+
+    <form method="post" action="{{ url_for('pages.register_ngo_page') }}" enctype="multipart/form-data" id="ngo-onboarding-form" class="form-grid">
+      <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+
+      <!-- Step 1: Organization Details -->
+      <div class="wizard-pane form-grid" id="ngo-step-1">
+        <div class="form-row-2">
+          <div>
+            <label for="org_name">Organization Name</label>
+            <input id="org_name" name="org_name" type="text" value="{{ form_data.get('org_name', '') }}" required>
+          </div>
+          <div>
+            <label for="reg_number">Organization PAN / Govt / Darpan Number</label>
+            <input id="reg_number" name="reg_number" type="text" value="{{ form_data.get('reg_number', '') }}" placeholder="e.g. KA/2024/012345" required>
+          </div>
+        </div>
+        <div class="form-row-2">
+          <div>
+            <label for="contact_name">Authorized Representative Name</label>
+            <input id="contact_name" name="contact_name" type="text" value="{{ form_data.get('contact_name', '') }}" required>
+          </div>
+          <div>
+            <label for="max_capacity_portions">Collection Capacity (Meals / Run)</label>
+            <input id="max_capacity_portions" name="max_capacity_portions" type="number" min="1" value="{{ form_data.get('max_capacity_portions', '100') }}">
+          </div>
+        </div>
+        <div class="form-row-2">
+          <div>
+            <label for="city">City</label>
+            <input id="city" name="city" type="text" value="{{ form_data.get('city', 'Bengaluru') }}">
+          </div>
+          <div>
+            <label for="pin_code">PIN Code</label>
+            <input id="pin_code" name="pin_code" type="text" value="{{ form_data.get('pin_code', '') }}" placeholder="560011">
+          </div>
+        </div>
+        <div>
+          <button type="button" class="btn btn-primary" id="btn-ngo-next-1">Continue to Dual OTP Verification &rarr;</button>
+        </div>
+      </div>
+
+      <!-- Step 2: Dual OTP Verification -->
+      <div class="wizard-pane form-grid" id="ngo-step-2" style="display:none;">
+        <div class="panel" style="background:var(--bg-main);">
+          <div style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:0.5rem;">
+            <label for="official_email" style="margin:0;">Official Email Verification</label>
+            <span id="email-verified-badge" class="status-pill" style="display:none;">Verified</span>
+          </div>
+          <div style="display:grid; grid-template-columns:1fr auto; gap:0.5rem; margin-top:0.5rem;">
+            <input id="official_email" name="official_email" type="email" value="{{ form_data.get('official_email', '') }}" required>
+            <button type="button" class="btn btn-secondary" id="btn-send-email-otp">Send OTP</button>
+          </div>
+          <div id="email-otp-inline" style="display:none; margin-top:0.75rem;">
+            <div style="display:grid; grid-template-columns:1fr auto; gap:0.5rem;">
+              <input id="email_otp_code" type="text" maxlength="6" inputmode="numeric" placeholder="Enter 6-digit Email OTP">
+              <button type="button" class="btn btn-primary" id="btn-verify-email-otp">Verify Email</button>
+            </div>
+            <div id="email-demo-otp" class="demo-otp-box" style="display:none;"></div>
+            <span class="muted" id="email-otp-timer"></span>
+          </div>
+        </div>
+
+        <div class="panel" style="background:var(--bg-main);">
+          <div style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:0.5rem;">
+            <label for="contact_phone" style="margin:0;">Official Phone Verification</label>
+            <span id="phone-verified-badge" class="status-pill" style="display:none;">Verified</span>
+          </div>
+          <div style="display:grid; grid-template-columns:1fr auto; gap:0.5rem; margin-top:0.5rem;">
+            <input id="contact_phone" name="contact_phone" type="tel" value="{{ form_data.get('contact_phone', '') }}" placeholder="+919876543210" required>
+            <button type="button" class="btn btn-secondary" id="btn-send-phone-otp">Send OTP</button>
+          </div>
+          <div id="phone-otp-inline" style="display:none; margin-top:0.75rem;">
+            <div style="display:grid; grid-template-columns:1fr auto; gap:0.5rem;">
+              <input id="phone_otp_code" type="text" maxlength="6" inputmode="numeric" placeholder="Enter 6-digit Phone OTP">
+              <button type="button" class="btn btn-primary" id="btn-verify-phone-otp">Verify Phone</button>
+            </div>
+            <div id="phone-demo-otp" class="demo-otp-box" style="display:none;"></div>
+            <span class="muted" id="phone-otp-timer"></span>
+          </div>
+        </div>
+
+        <div style="display:flex; gap:0.75rem; flex-wrap:wrap;">
+          <button type="button" class="btn btn-secondary" id="btn-ngo-back-2">&larr; Back</button>
+          <button type="button" class="btn btn-primary" id="btn-ngo-next-2" disabled>Continue to Certificate Upload &rarr;</button>
+        </div>
+      </div>
+
+      <!-- Step 3: Certificate Uploads & Strict Password -->
+      <div class="wizard-pane form-grid" id="ngo-step-3" style="display:none;">
+        <div>
+          <label for="certificate_doc">NGO Registration Certificate (Required) * (&le; 5MB)</label>
+          <div class="dropzone" id="cert-dropzone">
+            <input id="certificate_doc" name="certificate_doc" type="file" accept=".pdf,.png,.jpg,.jpeg" required>
+            <div id="cert-preview" class="muted" style="margin-top:0.5rem;">No certificate selected yet.</div>
+          </div>
+        </div>
+
+        <div>
+          <label for="additional_doc_type">Supporting Document Type (Required) *</label>
+          <select id="additional_doc_type" name="additional_doc_type" required>
+            <option value="">-- Select Supporting Document Type --</option>
+            <option value="PAN" {% if form_data.get('additional_doc_type') == 'PAN' %}selected{% endif %}>PAN Card</option>
+            <option value="Govt ID Proof" {% if form_data.get('additional_doc_type') == 'Govt ID Proof' %}selected{% endif %}>Identity Proof (Govt ID Proof)</option>
+            <option value="80G/12A" {% if form_data.get('additional_doc_type') == '80G/12A' %}selected{% endif %}>80G / 12A Certificate</option>
+            <option value="Trust Deed" {% if form_data.get('additional_doc_type') == 'Trust Deed' %}selected{% endif %}>Trust Deed / Society Bylaws</option>
+          </select>
+        </div>
+
+        <div>
+          <label for="additional_doc">Supporting Document (Required) *</label>
+          <div class="dropzone" id="addl-dropzone">
+            <input id="additional_doc" name="additional_doc" type="file" accept=".pdf,.png,.jpg,.jpeg" required>
+            <p class="helper-text" style="margin:0.4rem 0 0;">Please upload a valid copy of the selected document (PDF, PNG, or JPG, max 5MB).</p>
+            <div id="addl-preview" class="muted" style="margin-top:0.35rem;">No supporting document selected yet.</div>
+          </div>
+        </div>
+
+        <div class="form-row-2">
+          <div>
+            <label for="password">Create Password (8-15 chars)</label>
+            <input id="password" name="password" type="password" minlength="8" maxlength="15" required autocomplete="new-password">
+          </div>
+          <div>
+            <label for="confirm_password">Confirm Password</label>
+            <input id="confirm_password" name="confirm_password" type="password" minlength="8" maxlength="15" required autocomplete="new-password">
+          </div>
+        </div>
+
+        <ul class="pw-checklist">
+          <li class="pw-rule" id="pw-rule-len"><span class="pw-check-icon">[ ]</span> 8 to 15 characters long</li>
+          <li class="pw-rule" id="pw-rule-upper"><span class="pw-check-icon">[ ]</span> At least one uppercase letter</li>
+          <li class="pw-rule" id="pw-rule-digit"><span class="pw-check-icon">[ ]</span> At least one number</li>
+          <li class="pw-rule" id="pw-rule-special"><span class="pw-check-icon">[ ]</span> At least one special character</li>
+          <li class="pw-rule" id="pw-rule-match"><span class="pw-check-icon">[ ]</span> Confirm Password matches</li>
+        </ul>
+
+        <div style="display:flex; gap:0.75rem; flex-wrap:wrap;">
+          <button type="button" class="btn btn-secondary" id="btn-ngo-back-3">&larr; Back</button>
+          <button type="submit" class="btn btn-primary" id="submit-btn" disabled>Submit NGO Application</button>
+        </div>
+      </div>
+    </form>
+  {% endif %}
+</div>
+{% endblock %}
+
+{% block scripts %}
+<script src="{{ url_for('static', filename='js/password_validation.js') }}"></script>
+<script>
+(function () {
+  const form = document.getElementById("ngo-onboarding-form");
+  if (!form) return;
+
+  const csrfToken = document.querySelector('meta[name="csrf-token"]')?.getAttribute("content") || "";
+  const alertBox = document.getElementById("ngo-wizard-alert");
+  let emailVerified = {{ 'true' if email_verified else 'false' }};
+  let phoneVerified = {{ 'true' if phone_verified else 'false' }};
+
+  function showAlert(msg) {
+    alertBox.textContent = msg;
+    alertBox.style.display = msg ? "block" : "none";
+  }
+
+  function restoreBadges() {
+    if (emailVerified) {
+      const b = document.getElementById("email-verified-badge");
+      if (b) { b.style.display = "inline-block"; b.classList.add("status-verified"); b.textContent = "Verified [ok]"; }
+    }
+    if (phoneVerified) {
+      const b = document.getElementById("phone-verified-badge");
+      if (b) { b.style.display = "inline-block"; b.classList.add("status-verified"); b.textContent = "Verified [ok]"; }
+    }
+    updateStep2Gate();
+  }
+
+  function showStep(stepNum) {
+    [1, 2, 3].forEach((n) => {
+      const pane = document.getElementById("ngo-step-" + n);
+      if (pane) pane.style.display = n === stepNum ? "grid" : "none";
+      const ind = document.querySelector(`[data-step-indicator="${n}"]`);
+      if (ind) {
+        ind.classList.remove("is-active", "is-done");
+        if (n < stepNum) ind.classList.add("is-done");
+        if (n === stepNum) ind.classList.add("is-active");
+      }
+    });
+    showAlert("");
+  }
+
+  document.getElementById("btn-ngo-next-1")?.addEventListener("click", () => {
+    if (!document.getElementById("org_name").value.trim() || !document.getElementById("reg_number").value.trim()) {
+      showAlert("Enter Organisation Name and Govt/PAN/Darpan Registration Number.");
+      return;
+    }
+    showStep(2);
+  });
+  document.getElementById("btn-ngo-back-2")?.addEventListener("click", () => showStep(1));
+  document.getElementById("btn-ngo-next-2")?.addEventListener("click", () => showStep(3));
+  document.getElementById("btn-ngo-back-3")?.addEventListener("click", () => showStep(2));
+
+  function updateStep2Gate() {
+    document.getElementById("btn-ngo-next-2").disabled = !(emailVerified && phoneVerified);
+  }
+  restoreBadges();
+
+  async function sendChannelOtp(type, inputId, inlineId, timerId, demoId, codeId, btnEl) {
+    showAlert("");
+    const identifier = (document.getElementById(inputId).value || "").trim();
+    if (!identifier) {
+      showAlert(`Enter your ${type} first.`);
+      return;
+    }
+    if (btnEl) { btnEl.disabled = true; btnEl.textContent = "Sending..."; }
+    try {
+      const res = await fetch("/api/auth/send-otp", {
+        method: "POST",
+        headers: { "Content-Type": "application/json", "X-CSRFToken": csrfToken },
+        body: JSON.stringify({ identifier, type, purpose: "registration" }),
+      });
+      const body = await res.json();
+      if (!res.ok) {
+        showAlert((body.error && body.error.message) || "Failed to send OTP.");
+        return;
+      }
+      document.getElementById(inlineId).style.display = "block";
+      const demoBox = document.getElementById(demoId);
+      if (demoBox) {
+        if (body.demo_otp) {
+          demoBox.style.display = "flex";
+          demoBox.innerHTML =
+            `<span><strong>&#9889; Local Demo Mode:</strong> Your ${type} OTP is <strong style="color:var(--accent); letter-spacing:0.08em;">${body.demo_otp}</strong></span>` +
+            `<button type="button" class="btn btn-secondary btn-sm">Auto-fill</button>`;
+          demoBox.querySelector("button")?.addEventListener("click", () => {
+            const c = document.getElementById(codeId);
+            if (c) c.value = body.demo_otp;
+          });
+        } else {
+          demoBox.style.display = "none";
+        }
+      }
+      let secs = 60;
+      const timerEl = document.getElementById(timerId);
+      const iv = setInterval(() => {
+        secs -= 1;
+        if (secs <= 0) {
+          clearInterval(iv);
+          timerEl.textContent = "Code valid for 10 min. You can resend now.";
+        } else {
+          timerEl.textContent = `Resend available in ${secs}s`;
+        }
+      }, 1000);
+    } catch (_err) {
+      showAlert("Network error while sending OTP.");
+    } finally {
+      if (btnEl) { btnEl.disabled = false; btnEl.textContent = "Send OTP"; }
+    }
+  }
+
+  async function verifyChannelOtp(type, inputId, codeId, badgeId, btnEl) {
+    showAlert("");
+    const identifier = (document.getElementById(inputId).value || "").trim();
+    const otp = (document.getElementById(codeId).value || "").trim();
+    if (!otp) {
+      showAlert("Enter the 6-digit verification code.");
+      return;
+    }
+    if (btnEl) { btnEl.disabled = true; }
+    try {
+      const res = await fetch("/api/auth/verify-otp", {
+        method: "POST",
+        headers: { "Content-Type": "application/json", "X-CSRFToken": csrfToken },
+        body: JSON.stringify({ identifier, type, otp, purpose: "registration" }),
+      });
+      const body = await res.json();
+      if (!res.ok) {
+        showAlert((body.error && body.error.message) || "Invalid OTP.");
+        return;
+      }
+      const badge = document.getElementById(badgeId);
+      badge.style.display = "inline-block";
+      badge.classList.add("status-verified");
+      badge.textContent = "Verified [ok]";
+      if (type === "email") emailVerified = true;
+      if (type === "phone") phoneVerified = true;
+      updateStep2Gate();
+    } catch (_err) {
+      showAlert("Network error while verifying OTP.");
+    } finally {
+      if (btnEl) { btnEl.disabled = false; }
+    }
+  }
+
+  document.getElementById("btn-send-email-otp")?.addEventListener("click", (ev) =>
+    sendChannelOtp("email", "official_email", "email-otp-inline", "email-otp-timer", "email-demo-otp", "email_otp_code", ev.currentTarget)
+  );
+  document.getElementById("btn-verify-email-otp")?.addEventListener("click", (ev) =>
+    verifyChannelOtp("email", "official_email", "email_otp_code", "email-verified-badge", ev.currentTarget)
+  );
+  document.getElementById("btn-send-phone-otp")?.addEventListener("click", (ev) =>
+    sendChannelOtp("phone", "contact_phone", "phone-otp-inline", "phone-otp-timer", "phone-demo-otp", "phone_otp_code", ev.currentTarget)
+  );
+  document.getElementById("btn-verify-phone-otp")?.addEventListener("click", (ev) =>
+    verifyChannelOtp("phone", "contact_phone", "phone_otp_code", "phone-verified-badge", ev.currentTarget)
+  );
+
+  // <= 5MB File validation & preview UI
+  function bindFilePreview(inputId, previewId) {
+    const input = document.getElementById(inputId);
+    const preview = document.getElementById(previewId);
+    if (!input || !preview) return;
+    input.addEventListener("change", () => {
+      const f = input.files && input.files[0];
+      if (!f) {
+        preview.textContent = "No file selected.";
+        return;
+      }
+      if (f.size > 5 * 1024 * 1024) {
+        showAlert("File exceeds 5MB limit. Please choose a smaller PDF/JPG/PNG.");
+        input.value = "";
+        preview.textContent = "File rejected (> 5MB).";
+        return;
+      }
+      const kb = Math.round(f.size / 1024);
+      preview.textContent = `Ready: ${f.name} (${kb} KB)`;
+    });
+  }
+  bindFilePreview("certificate_doc", "cert-preview");
+  bindFilePreview("additional_doc", "addl-preview");
+
+  form.addEventListener("submit", (ev) => {
+    const certInput = document.getElementById("certificate_doc");
+    const docTypeSelect = document.getElementById("additional_doc_type");
+    const addlInput = document.getElementById("additional_doc");
+
+    [certInput, docTypeSelect, addlInput].forEach((el) => {
+      if (el) el.style.borderColor = "";
+    });
+
+    if (!certInput || !certInput.files || !certInput.files.length) {
+      ev.preventDefault();
+      if (certInput) certInput.style.borderColor = "var(--danger)";
+      showAlert("Please upload your NGO Registration Certificate.");
+      return;
+    }
+    if (!docTypeSelect || !docTypeSelect.value) {
+      ev.preventDefault();
+      if (docTypeSelect) docTypeSelect.style.borderColor = "var(--danger)";
+      showAlert("Please select a Supporting Document Type (PAN Card, Identity Proof, 80G/12A, or Trust Deed).");
+      return;
+    }
+    if (!addlInput || !addlInput.files || !addlInput.files.length) {
+      ev.preventDefault();
+      if (addlInput) addlInput.style.borderColor = "var(--danger)";
+      showAlert("Uploading a supporting document (PAN/Govt ID/Trust Deed) is required.");
+      addlInput?.focus();
+    }
+  });
+
+  if (window.initStrictPasswordChecklist) {
+    window.initStrictPasswordChecklist({ formId: "ngo-onboarding-form" });
+  }
+})();
+</script>
+{% endblock %}

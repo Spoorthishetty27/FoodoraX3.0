@@ -1,0 +1,48 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 800 600" role="img" aria-labelledby="hero-art-title hero-art-desc">
+  <title id="hero-art-title">FoodoraX Civic Surplus Food Redistribution</title>
+  <desc id="hero-art-desc">Editorial illustration showing packed meal containers, postal route pins, and donor-to-NGO coordination in midnight blue, burnt terracotta, warm ivory, sage, and amber.</desc>
+  <rect width="800" height="600" fill="#182A36"/>
+  <rect x="36" y="36" width="728" height="528" fill="none" stroke="#D9AD65" stroke-opacity="0.35" stroke-width="2"/>
+
+  <!-- Warm ivory architectural grid backdrop -->
+  <rect x="64" y="64" width="672" height="360" fill="#F4EBDD"/>
+  <path d="M64 184 H736 M64 304 H736 M288 64 V424 M512 64 V424" stroke="#182A36" stroke-opacity="0.08" stroke-width="1.5"/>
+
+  <!-- Connecting redistribution route -->
+  <path d="M188 262 C290 155, 495 340, 608 216" fill="none" stroke="#D66B4D" stroke-width="4" stroke-dasharray="10 8"/>
+  <circle cx="188" cy="262" r="14" fill="#D66B4D"/>
+  <circle cx="188" cy="262" r="6" fill="#F4EBDD"/>
+  <circle cx="608" cy="216" r="14" fill="#A8AD8B"/>
+  <circle cx="608" cy="216" r="6" fill="#182A36"/>
+
+  <!-- Sealed meal tiffin containers (Donor side) -->
+  <g transform="translate(116, 286)">
+    <rect x="0" y="28" width="144" height="32" rx="4" fill="#233B4B"/>
+    <rect x="6" y="4" width="132" height="26" rx="4" fill="#A8AD8B"/>
+    <rect x="14" y="-18" width="116" height="24" rx="4" fill="#D9AD65"/>
+    <rect x="52" y="-30" width="40" height="12" rx="3" fill="#182A36"/>
+  </g>
+
+  <!-- Community distribution table & bowls (NGO side) -->
+  <g transform="translate(524, 248)">
+    <rect x="0" y="72" width="168" height="14" fill="#182A36"/>
+    <path d="M24 72 A36 32 0 0 0 96 72 Z" fill="#D66B4D"/>
+    <path d="M88 72 A32 28 0 0 0 152 72 Z" fill="#D9AD65"/>
+    <circle cx="60" cy="40" r="10" fill="#A8AD8B"/>
+    <circle cx="120" cy="44" r="9" fill="#182A36"/>
+  </g>
+
+  <!-- Central voice waveform motif -->
+  <g transform="translate(344, 184)">
+    <rect x="0" y="0" width="112" height="68" rx="6" fill="#182A36"/>
+    <rect x="22" y="24" width="8" height="20" rx="4" fill="#D9AD65"/>
+    <rect x="38" y="14" width="8" height="40" rx="4" fill="#D66B4D"/>
+    <rect x="54" y="10" width="8" height="48" rx="4" fill="#F4EBDD"/>
+    <rect x="70" y="18" width="8" height="32" rx="4" fill="#A8AD8B"/>
+    <rect x="86" y="24" width="8" height="20" rx="4" fill="#D9AD65"/>
+  </g>
+
+  <!-- Editorial bottom metadata bar -->
+  <text x="64" y="476" fill="#D9AD65" font-family="Georgia, serif" font-size="24" font-weight="700">Speak. Connect. Share.</text>
+  <text x="64" y="514" fill="#F4EBDD" font-family="Arial, sans-serif" font-size="16" opacity="0.86">Verified Surplus Intake  &#8226;  Rule-Based NGO Matching  &#8226;  Privacy-First Pickup</text>
+</svg>

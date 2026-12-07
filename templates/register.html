@@ -1,0 +1,226 @@
+{% extends "base.html" %}
+
+{% block title %}Register — FoodoraX{% endblock %}
+
+{% block content %}
+<div class="auth-wrapper" style="max-width:860px;">
+  <div class="grid-3" style="grid-template-columns:1fr 1fr; margin-bottom:1.5rem;">
+    <div class="panel">
+      <p class="eyebrow">Express 2-Hour SLA</p>
+      <h2>NGO Onboarding Wizard</h2>
+      <p class="muted">
+        4-step verified NGO onboarding with Dual Email + Phone OTP and 12A/80G/Darpan certificate upload.
+      </p>
+      <a class="btn btn-primary" href="{{ url_for('pages.register_ngo_page') }}">Start NGO Registration</a>
+    </div>
+    <div class="panel">
+      <p class="eyebrow">GPS Pin + FSSAI/GST</p>
+      <h2>Food Donor / Hotel Wizard</h2>
+      <p class="muted">
+        4-step Hotel/Restaurant/Canteen onboarding with GPS map pin, Dual OTP, and business proof upload.
+      </p>
+      <a class="btn btn-primary" href="{{ url_for('pages.register_donor_page') }}">Start Donor Registration</a>
+    </div>
+  </div>
+
+  <div class="panel">
+    <p class="eyebrow">Standard Registration Form</p>
+    <h1>Create a FoodoraX Account</h1>
+    <p class="muted">
+      Register as a Food Donor or an NGO. All NGO verification certificates are reviewed manually
+      by our administration team; your NGO will be officially registered under FoodoraX once
+      verification is completed.
+    </p>
+
+    <div id="password-inline-alert" class="flash flash-error" style="display:none;"></div>
+
+    <form method="post" action="{{ url_for('pages.register_page') }}" enctype="multipart/form-data" class="form-grid" id="register-form">
+      <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+
+      <div class="form-row-2">
+        <div>
+          <label for="role">Account Role</label>
+          <select id="role" name="role" required>
+            <option value="donor" {% if form_data.get('role') != 'ngo' %}selected{% endif %}>Food Donor</option>
+            <option value="ngo" {% if form_data.get('role') == 'ngo' %}selected{% endif %}>NGO / Redistribution Org</option>
+          </select>
+        </div>
+        <div>
+          <label for="preferred_language">Preferred Language</label>
+          <select id="preferred_language" name="preferred_language">
+            <option value="en" {% if form_data.get('preferred_language', 'en') == 'en' %}selected{% endif %}>English</option>
+            <option value="hi" {% if form_data.get('preferred_language') == 'hi' %}selected{% endif %}>Hindi</option>
+            <option value="kn" {% if form_data.get('preferred_language') == 'kn' %}selected{% endif %}>Kannada</option>
+          </select>
+        </div>
+      </div>
+
+      <div class="form-row-2">
+        <div>
+          <label for="full_name">Official Contact Person Name</label>
+          <input id="full_name" name="full_name" type="text" value="{{ form_data.get('full_name', '') }}" required>
+        </div>
+        <div>
+          <label for="phone">Contact Phone Number</label>
+          <input id="phone" name="phone" type="text" value="{{ form_data.get('phone', '') }}" required>
+        </div>
+      </div>
+
+      <div>
+        <label for="organisation_name">Official Organisation / NGO Name</label>
+        <input id="organisation_name" name="organisation_name" type="text" value="{{ form_data.get('organisation_name', '') }}" required>
+      </div>
+
+      <div id="donor-only-fields" class="form-row-2">
+        <div>
+          <label for="donor_category">Donor Category</label>
+          <input id="donor_category" name="donor_category" type="text" placeholder="e.g. college_canteen, bakery, restaurant" value="{{ form_data.get('donor_category', '') }}">
+        </div>
+        <div></div>
+      </div>
+
+      <div id="ngo-only-fields" class="form-grid" style="display:none; border:1px solid var(--border); padding:1rem; background:var(--bg-main);">
+        <div class="sla-banner" style="margin-bottom:0.5rem;">
+          <strong>Express 2-Hour Verification SLA</strong> &mdash; Upload valid documentation for verification within 2 hours.
+        </div>
+
+        <div class="form-row-2">
+          <div>
+            <label for="ngo_type">NGO Type</label>
+            <select id="ngo_type" name="ngo_type">
+              {% for ntype in ngo_types or ['trust', 'society', 'section_8_company', 'community_kitchen', 'shelter', 'other'] %}
+                <option value="{{ ntype }}" {% if form_data.get('ngo_type', 'trust') == ntype %}selected{% endif %}>
+                  {{ ntype|replace('_', ' ')|title }}
+                </option>
+              {% endfor %}
+            </select>
+          </div>
+          <div>
+            <label for="registration_number">NGO Registration / PAN / Darpan Number</label>
+            <input id="registration_number" name="registration_number" type="text" value="{{ form_data.get('registration_number', '') }}" placeholder="e.g. KA-BLR-TRUST-2024">
+          </div>
+        </div>
+
+        <div class="form-row-2">
+          <div>
+            <label for="max_capacity_portions">Collection Capacity (portions per run)</label>
+            <input id="max_capacity_portions" name="max_capacity_portions" type="number" min="1" placeholder="e.g. 150" value="{{ form_data.get('max_capacity_portions', '') }}">
+          </div>
+          <div>
+            <label for="website">Official Website (optional)</label>
+            <input id="website" name="website" type="text" placeholder="https://example.org" value="{{ form_data.get('website', '') }}">
+          </div>
+        </div>
+
+        <div>
+          <label for="description">Organisation Description</label>
+          <textarea id="description" name="description" rows="2" placeholder="Describe your food redistribution mission and service area">{{ form_data.get('description', '') }}</textarea>
+        </div>
+
+        <div class="form-row-2">
+          <div>
+            <label for="street_address">Complete Organisation Address</label>
+            <input id="street_address" name="street_address" type="text" value="{{ form_data.get('street_address', '') }}" placeholder="Building & street address">
+          </div>
+          <div>
+            <label for="area_locality">Locality / Area</label>
+            <input id="area_locality" name="area_locality" type="text" value="{{ form_data.get('area_locality', '') }}" placeholder="e.g. Jayanagar">
+          </div>
+        </div>
+
+        <div class="form-row-2">
+          <div>
+            <label for="city">City</label>
+            <input id="city" name="city" type="text" value="{{ form_data.get('city', '') }}">
+          </div>
+          <div>
+            <label for="state">State</label>
+            <input id="state" name="state" type="text" value="{{ form_data.get('state', '') }}">
+          </div>
+        </div>
+
+        <div class="form-row-2">
+          <div>
+            <label for="pin_code">PIN Code</label>
+            <input id="pin_code" name="pin_code" type="text" value="{{ form_data.get('pin_code', '') }}">
+          </div>
+          <div>
+            <label for="documents">Supporting Certificate(s) (.pdf, .png, .jpg &le; 5MB)</label>
+            <input id="documents" name="documents" type="file" multiple accept=".pdf,.png,.jpg,.jpeg">
+          </div>
+        </div>
+      </div>
+
+      <div>
+        <label for="email">Official Email Address</label>
+        <input id="email" name="email" type="email" value="{{ form_data.get('email', '') }}" required autocomplete="email">
+      </div>
+
+      <div class="form-row-2">
+        <div>
+          <label for="password">Password (8-15 chars)</label>
+          <input id="password" name="password" type="password" minlength="8" maxlength="15" required autocomplete="new-password">
+        </div>
+        <div>
+          <label for="confirm_password">Confirm Password</label>
+          <input id="confirm_password" name="confirm_password" type="password" minlength="8" maxlength="15" required autocomplete="new-password">
+        </div>
+      </div>
+
+      <ul class="pw-checklist" aria-label="Password requirements">
+        <li class="pw-rule" id="pw-rule-len"><span class="pw-check-icon">[ ]</span> 8 to 15 characters long</li>
+        <li class="pw-rule" id="pw-rule-upper"><span class="pw-check-icon">[ ]</span> At least one uppercase letter (A-Z)</li>
+        <li class="pw-rule" id="pw-rule-digit"><span class="pw-check-icon">[ ]</span> At least one number (0-9)</li>
+        <li class="pw-rule" id="pw-rule-special"><span class="pw-check-icon">[ ]</span> At least one special character (!@#$%^&amp;*...)</li>
+        <li class="pw-rule" id="pw-rule-match"><span class="pw-check-icon">[ ]</span> Confirm Password matches</li>
+      </ul>
+
+      <button type="submit" id="submit-btn" class="btn btn-primary" disabled>Create Account</button>
+    </form>
+
+    <p class="muted" style="margin-top:1.25rem; margin-bottom:0;">
+      Already registered? <a href="{{ url_for('pages.login_page') }}">Sign in here</a>.
+    </p>
+  </div>
+</div>
+{% endblock %}
+
+{% block scripts %}
+<script src="{{ url_for('static', filename='js/password_validation.js') }}"></script>
+<script>
+(function () {
+  const roleSelect = document.getElementById("role");
+  const ngoBox = document.getElementById("ngo-only-fields");
+  const donorBox = document.getElementById("donor-only-fields");
+  const ngoRequiredIds = [
+    "registration_number",
+    "description",
+    "street_address",
+    "area_locality",
+    "city",
+    "state",
+    "pin_code",
+    "documents"
+  ];
+
+  function syncRoleFields() {
+    const isNgo = roleSelect && roleSelect.value === "ngo";
+    if (ngoBox) ngoBox.style.display = isNgo ? "grid" : "none";
+    if (donorBox) donorBox.style.display = isNgo ? "none" : "grid";
+    ngoRequiredIds.forEach((id) => {
+      const el = document.getElementById(id);
+      if (el) el.required = isNgo;
+    });
+  }
+
+  if (roleSelect) {
+    roleSelect.addEventListener("change", syncRoleFields);
+    syncRoleFields();
+  }
+
+  if (window.initStrictPasswordChecklist) {
+    window.initStrictPasswordChecklist({ formId: "register-form" });
+  }
+})();
+</script>
+{% endblock %}

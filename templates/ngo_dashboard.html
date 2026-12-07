@@ -1,0 +1,437 @@
+{% extends "base.html" %}
+
+{% block title %}NGO Dashboard · FoodoraX{% endblock %}
+
+{% block content %}
+<div class="dashboard-header">
+  <div>
+    <div style="display:flex; gap:0.5rem; flex-wrap:wrap; align-items:center;">
+      <span class="role-badge">NGO</span>
+      {% if sla_status.status == 'verified' %}
+        <span class="status-badge verified" id="ngo-verified-badge">✓ Verified Partner</span>
+      {% elif sla_status.status == 'rejected' %}
+        <span class="status-badge rejected">Verification Rejected</span>
+      {% else %}
+        <span class="status-badge pending">Express 2-Hour Verification Pending</span>
+      {% endif %}
+    </div>
+    <h1 style="margin-top:0.6rem; margin-bottom:0.2rem;">
+      {{ organisation.name if organisation else current_user.full_name }}
+    </h1>
+    <p class="muted" style="margin:0;">
+      Status: <strong id="ngo-raw-status">{{ sla_status.raw_status }}</strong>
+    </p>
+  </div>
+  <div style="display:flex; gap:0.75rem; flex-wrap:wrap;">
+    <a class="btn btn-primary" href="{{ url_for('pages.donations_list_page') }}">Browse Surplus Feed</a>
+    <a class="btn btn-secondary" href="{{ url_for('pages.map_page') }}">Address &amp; Map</a>
+  </div>
+</div>
+
+<!-- Express 2-Hour Verification SLA Banner & 3-Stage Tracker -->
+<section class="panel" id="sla-tracker-panel" style="margin-bottom:1.5rem;">
+  <div style="display:flex; justify-content:space-between; align-items:flex-start; flex-wrap:wrap; gap:1rem;">
+    <div>
+      <p class="eyebrow">Express 2-Hour NGO Verification SLA</p>
+      <h2 style="margin:0.2rem 0 0.35rem;" id="sla-headline">
+        {% if sla_status.status == 'verified' %}
+          Verified Partner — Full Surplus Claiming Active
+        {% elif sla_status.status == 'rejected' %}
+          Application Requires Re-Submission
+        {% elif sla_status.expired_to_human_review %}
+          Under final human review
+        {% else %}
+          Rapid Automated &amp; Officer Verification in Progress
+        {% endif %}
+      </h2>
+      <p class="muted" style="margin:0;">{{ status_message }}</p>
+    </div>
+
+    {% if sla_status.status == 'pending' %}
+      <div class="sla-timer-box" style="text-align:right; min-width:210px;">
+        <div class="muted" style="font-size:0.8rem;">2-HOUR SLA COUNTDOWN</div>
+        <div id="sla-countdown"
+             data-deadline="{{ sla_status.sla_deadline }}"
+             data-remaining="{{ sla_status.remaining_seconds }}"
+             style="font-size:1.5rem; font-weight:700; color:var(--accent);">
+          --:--:--
+        </div>
+        <button type="button" id="btn-refresh-sla" class="btn btn-secondary btn-sm" style="margin-top:0.4rem;">
+          Refresh Status
+        </button>
+      </div>
+    {% endif %}
+  </div>
+
+  <!-- 3-Stage Progress Tracker -->
+  <div class="sla-stages" style="display:grid; grid-template-columns:repeat(auto-fit, minmax(210px, 1fr)); gap:0.85rem; margin-top:1.1rem;">
+    <div class="card" style="padding:0.85rem; border:1px solid var(--border);">
+      <div class="muted" style="font-size:0.78rem;">STAGE 1</div>
+      <strong>Document Received</strong>
+      <div style="margin-top:0.35rem;"><span class="status-badge verified">Completed</span></div>
+    </div>
+    <div class="card" style="padding:0.85rem; border:1px solid var(--border);">
+      <div class="muted" style="font-size:0.78rem;">STAGE 2</div>
+      <strong>Automated OCR &amp; Entity Cross-Check</strong>
+      <div style="margin-top:0.35rem;" id="sla-stage-2-badge">
+        {% if sla_status.status == 'verified' %}
+          <span class="status-badge verified">Completed</span>
+        {% elif sla_status.status == 'rejected' %}
+          <span class="status-badge rejected">Flagged</span>
+        {% elif sla_status.expired_to_human_review %}
+          <span class="status-badge pending">Under final human review</span>
+        {% else %}
+          <span class="status-badge active">In Progress</span>
+        {% endif %}
+      </div>
+    </div>
+    <div class="card" style="padding:0.85rem; border:1px solid var(--border);">
+      <div class="muted" style="font-size:0.78rem;">STAGE 3</div>
+      <strong>Admin Clearance &amp; Claiming Rights</strong>
+      <div style="margin-top:0.35rem;" id="sla-stage-3-badge">
+        {% if sla_status.status == 'verified' %}
+          <span class="status-badge verified">Activated</span>
+        {% elif sla_status.status == 'rejected' %}
+          <span class="status-badge rejected">Rejected</span>
+        {% else %}
+          <span class="status-badge pending">Pending Approval</span>
+        {% endif %}
+      </div>
+    </div>
+  </div>
+</section>
+
+<!-- KPI Row -->
+<div class="grid-3" style="margin-bottom:1.5rem;">
+  <div class="panel">
+    <p class="eyebrow">Accepted Matches</p>
+    <h2 style="margin:0.2rem 0 0;">{{ analytics.donations_accepted or 0 }}</h2>
+  </div>
+  <div class="panel">
+    <p class="eyebrow">Pending Pickups</p>
+    <h2 style="margin:0.2rem 0 0;">{{ analytics.pending_pickups or 0 }}</h2>
+  </div>
+  <div class="panel">
+    <p class="eyebrow">Verified Meals Distributed</p>
+    <h2 style="margin:0.2rem 0 0;">{{ analytics.estimated_meals or 0 }}</h2>
+  </div>
+</div>
+
+<!-- Available Surplus Meal Batches (Partial Meal Claiming) -->
+<section class="panel" style="margin-bottom:1.5rem;">
+  <div style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:0.5rem; margin-bottom:0.85rem;">
+    <div>
+      <h2 style="margin:0;">Available Surplus Meal Batches</h2>
+      <p class="muted" style="margin:0.2rem 0 0;">
+        Claim the exact number of meals your NGO can safely distribute. Remaining meals stay open for peer NGOs.
+      </p>
+    </div>
+  </div>
+
+  {% if sla_status.status != 'verified' %}
+    <p class="muted" style="margin:0;">
+      Surplus meal claiming unlocks automatically as soon as your Express 2-Hour verification reaches <strong>Verified</strong>.
+    </p>
+  {% elif open_batches %}
+    <div style="display:grid; grid-template-columns:repeat(auto-fit, minmax(300px, 1fr)); gap:1rem;">
+      {% for batch in open_batches %}
+        {% set total_m = batch.total_meals or 0 %}
+        {% set rem_m = batch.remaining_meals or 0 %}
+        {% set pct = ((total_m - rem_m) * 100 // total_m) if total_m > 0 else 0 %}
+        <article class="card" style="padding:1rem 1.15rem; border:1px solid var(--border);">
+          <div style="display:flex; justify-content:space-between; align-items:flex-start; gap:0.5rem;">
+            <div>
+              <h3 style="margin:0 0 0.25rem;">{{ batch.food_name }}</h3>
+              <p class="muted" style="margin:0;">
+                {{ batch.food_category|replace('_', ' ')|title }}
+                {% if batch.approximate_distance_km is not none %}
+                  &middot; ~{{ batch.approximate_distance_km }} km away
+                {% endif %}
+              </p>
+            </div>
+            <span class="status-badge {{ 'verified' if batch.meal_claim_status == 'available' else 'pending' }}">
+              {{ batch.meal_claim_status|replace('_', ' ')|title }}
+            </span>
+          </div>
+
+          <p style="margin:0.75rem 0 0.35rem;">
+            <strong>{{ rem_m }} of {{ total_m }} meals remaining</strong>
+          </p>
+          <div style="background:var(--bg); border:1px solid var(--border); border-radius:4px; height:8px; overflow:hidden; margin-bottom:0.65rem;">
+            <div style="background:var(--accent); height:100%; width:{{ pct }}%;"></div>
+          </div>
+
+          <p class="muted" style="margin:0 0 0.75rem; font-size:0.85rem;">
+            <strong>Pickup Deadline:</strong> {{ batch.pickup_deadline }}<br>
+            {% if batch.pickup_address %}
+              <strong>Zone:</strong> {{ batch.pickup_address.area_locality }}, {{ batch.pickup_address.city }} ({{ batch.pickup_address.pin_code }})
+            {% endif %}
+          </p>
+
+          {% if rem_m > 0 %}
+            <form method="post" action="{{ url_for('pages.claim_meals_page', donation_id=batch.id) }}" class="claim-batch-form">
+              <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+              <div style="display:flex; gap:0.4rem; flex-wrap:wrap; margin-bottom:0.5rem;">
+                {% if rem_m >= 5 %}
+                  <button type="button" class="btn btn-secondary btn-sm quick-claim-btn" data-qty="5">5</button>
+                {% endif %}
+                {% if rem_m >= 10 %}
+                  <button type="button" class="btn btn-secondary btn-sm quick-claim-btn" data-qty="10">10</button>
+                {% endif %}
+                <button type="button" class="btn btn-secondary btn-sm quick-claim-btn" data-qty="{{ rem_m }}">Max ({{ rem_m }})</button>
+              </div>
+              <div style="display:flex; gap:0.5rem; align-items:center;">
+                <input type="number" name="meals_requested" class="claim-qty-input"
+                       min="1" max="{{ rem_m }}" value="{{ [10, rem_m]|min }}" required style="max-width:110px;">
+                <button type="submit" class="btn btn-primary btn-sm">Claim Meals</button>
+                <a class="btn btn-ghost btn-sm" href="{{ url_for('pages.donation_detail_page', donation_id=batch.id) }}">Details</a>
+              </div>
+            </form>
+          {% else %}
+            <span class="status-badge">Fully Claimed</span>
+          {% endif %}
+        </article>
+      {% endfor %}
+    </div>
+  {% else %}
+    <p class="muted" style="margin:0;">No open surplus meal batches available right now.</p>
+  {% endif %}
+</section>
+
+<!-- My Claimed Meal Batches -->
+<section class="panel" style="margin-bottom:1.5rem;">
+  <h2 style="margin-top:0;">My Claimed Meal Batches</h2>
+  {% if my_claims %}
+    <table class="data-table">
+      <thead>
+        <tr>
+          <th>Food Batch</th>
+          <th>Claimed Meals</th>
+          <th>Claim Status</th>
+          <th>Action</th>
+        </tr>
+      </thead>
+      <tbody>
+        {% for claim in my_claims %}
+          <tr>
+            <td>
+              {% if claim.donation %}
+                <a href="{{ url_for('pages.donation_detail_page', donation_id=claim.donation_id) }}">
+                  <strong>{{ claim.donation.food_name }}</strong>
+                </a>
+              {% else %}
+                Batch #{{ claim.donation_id }}
+              {% endif %}
+            </td>
+            <td>{{ claim.claimed_meals }} meals</td>
+            <td><span class="status-badge verified">{{ claim.claim_status|title }}</span></td>
+            <td>
+              {% if claim.claim_status == 'reserved' %}
+                <form method="post" action="{{ url_for('pages.cancel_claim_page', claim_id=claim.id) }}" class="inline-form">
+                  <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+                  <button type="submit" class="btn btn-secondary btn-sm">Release Meals</button>
+                </form>
+              {% else %}
+                <span class="muted">-</span>
+              {% endif %}
+            </td>
+          </tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  {% else %}
+    <p class="muted" style="margin:0;">You have not reserved any partial meal batches yet.</p>
+  {% endif %}
+</section>
+
+<!-- Matched Donation Opportunities (Legacy 1:1 Match Workflow) -->
+<section class="panel" style="margin-bottom:1.5rem;">
+  <h2 style="margin-top:0;">Matched Donation Opportunities</h2>
+  {% if opportunities %}
+    <table class="data-table">
+      <thead>
+        <tr>
+          <th>Food</th>
+          <th>Score / Distance</th>
+          <th>Status</th>
+          <th>Action</th>
+        </tr>
+      </thead>
+      <tbody>
+        {% for opp in opportunities %}
+          <tr>
+            <td>
+              <strong>{{ opp.donation.food_name if opp.donation else 'Donation #' ~ opp.donation_id }}</strong>
+              {% if opp.donation %}
+                <div class="muted">{{ opp.donation.quantity }} {{ opp.donation.quantity_unit }}</div>
+              {% endif %}
+            </td>
+            <td>{{ opp.score }} / ~{{ opp.distance_km }} km</td>
+            <td><span class="status-pill">{{ opp.status }}</span></td>
+            <td>
+              {% if opp.status == 'Recommended' %}
+                <form method="post" action="{{ url_for('pages.accept_match_page', match_id=opp.id) }}" class="inline-form">
+                  <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+                  <button type="submit" class="btn btn-primary btn-sm">Accept</button>
+                </form>
+                <form method="post" action="{{ url_for('pages.reject_match_page', match_id=opp.id) }}" class="inline-form">
+                  <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+                  <button type="submit" class="btn btn-secondary btn-sm">Decline</button>
+                </form>
+              {% else %}
+                <a href="{{ url_for('pages.donation_detail_page', donation_id=opp.donation_id) }}">View</a>
+              {% endif %}
+            </td>
+          </tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  {% else %}
+    <p class="muted" style="margin-bottom:0;">No matched opportunities assigned yet. Check <a href="{{ url_for('pages.donations_list_page') }}">Donations</a> for open listings.</p>
+  {% endif %}
+</section>
+
+<!-- Active Collections -->
+{% if collections %}
+<section class="panel" style="margin-bottom:1.5rem;">
+  <h2 style="margin-top:0;">Active Collections</h2>
+  <table class="data-table">
+    <thead>
+      <tr>
+        <th>Collection</th>
+        <th>Status</th>
+        <th>Scheduled Pickup</th>
+        <th>Action</th>
+      </tr>
+    </thead>
+    <tbody>
+      {% for col in collections %}
+        <tr>
+          <td>Collection #{{ col.id }} (Donation #{{ col.donation_id }})</td>
+          <td><span class="status-pill">{{ col.status }}</span></td>
+          <td>{{ col.scheduled_pickup_at or 'Not scheduled' }}</td>
+          <td><a href="{{ url_for('pages.collection_detail_page', collection_id=col.id) }}">Open Tracker</a></td>
+        </tr>
+      {% endfor %}
+    </tbody>
+  </table>
+</section>
+{% endif %}
+
+<!-- Verification Documents & Upload -->
+<section class="panel">
+  <h2 style="margin-top:0;">Verification Documents</h2>
+  {% if ngo_details and ngo_details.verification_documents %}
+    <table class="data-table" style="margin-bottom:1rem;">
+      <thead>
+        <tr>
+          <th>Type</th>
+          <th>Filename</th>
+          <th>Status</th>
+          <th>Uploaded</th>
+        </tr>
+      </thead>
+      <tbody>
+        {% for doc in ngo_details.verification_documents %}
+          <tr>
+            <td>{{ doc.document_type|replace('_', ' ')|title }}</td>
+            <td>{{ doc.original_filename }}</td>
+            <td><span class="status-pill">{{ doc.review_status }}</span></td>
+            <td>{{ doc.uploaded_at[:10] if doc.uploaded_at else '-' }}</td>
+          </tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  {% else %}
+    <p class="muted">No supporting documents uploaded yet.</p>
+  {% endif %}
+
+  <form method="post" action="{{ url_for('pages.ngo_dashboard') }}" enctype="multipart/form-data" class="form-grid">
+    <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+    <div class="form-row-2">
+      <div>
+        <label for="document_type">Document Type</label>
+        <select id="document_type" name="document_type">
+          {% for doc_type in allowed_doc_types %}
+            <option value="{{ doc_type }}">{{ doc_type|replace('_', ' ')|title }}</option>
+          {% endfor %}
+        </select>
+      </div>
+      <div>
+        <label for="document_file">Certificate File (PDF, PNG, JPG · max 5 MB)</label>
+        <input id="document_file" name="document_file" type="file" accept=".pdf,.png,.jpg,.jpeg" required>
+      </div>
+    </div>
+    <div>
+      <label for="notes">Verification Notes (optional)</label>
+      <input id="notes" name="notes" type="text" placeholder="Issuing authority or certificate reference">
+    </div>
+    <div>
+      <button type="submit" class="btn btn-primary">Upload Verification Document</button>
+    </div>
+  </form>
+</section>
+
+<script>
+(function () {
+  // Quick claim preset buttons
+  document.querySelectorAll(".claim-batch-form").forEach(function (form) {
+    var input = form.querySelector(".claim-qty-input");
+    form.querySelectorAll(".quick-claim-btn").forEach(function (btn) {
+      btn.addEventListener("click", function () {
+        if (input) input.value = btn.getAttribute("data-qty");
+      });
+    });
+  });
+
+  // Live 2-Hour SLA Countdown & status poll
+  var timerEl = document.getElementById("sla-countdown");
+  var refreshBtn = document.getElementById("btn-refresh-sla");
+  if (!timerEl) return;
+
+  var remaining = parseInt(timerEl.getAttribute("data-remaining") || "0", 10);
+  function renderTimer() {
+    if (remaining <= 0) {
+      timerEl.textContent = "Under final human review";
+      var stage2 = document.getElementById("sla-stage-2-badge");
+      var headline = document.getElementById("sla-headline");
+      if (stage2) stage2.innerHTML = '<span class="status-badge pending">Under final human review</span>';
+      if (headline) headline.textContent = "Under final human review";
+      return;
+    }
+    var hrs = String(Math.floor(remaining / 3600)).padStart(2, "0");
+    var mins = String(Math.floor((remaining % 3600) / 60)).padStart(2, "0");
+    var secs = String(remaining % 60).padStart(2, "0");
+    timerEl.textContent = hrs + ":" + mins + ":" + secs;
+    remaining -= 1;
+  }
+  renderTimer();
+  setInterval(renderTimer, 1000);
+
+  async function checkSlaStatus() {
+    var meta = document.querySelector('meta[name="csrf-token"]');
+    try {
+      var resp = await fetch("/api/ngo/verify-status", {
+        method: "POST",
+        headers: {
+          "Content-Type": "application/json",
+          "X-CSRFToken": meta ? meta.getAttribute("content") : ""
+        }
+      });
+      var body = await resp.json();
+      if (resp.ok && body.data) {
+        if (body.data.status === "verified") {
+          window.location.reload();
+        } else if (typeof body.data.remaining_seconds === "number") {
+          remaining = body.data.remaining_seconds;
+        }
+      }
+    } catch (_err) {
+      // Ignore transient network errors
+    }
+  }
+  if (refreshBtn) refreshBtn.addEventListener("click", checkSlaStatus);
+  setInterval(checkSlaStatus, 30000);
+})();
+</script>
+{% endblock %}

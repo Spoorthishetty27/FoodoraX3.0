@@ -1,0 +1,148 @@
+{% extends "base.html" %}
+
+{% block title %}Donor Hub · FoodoraX{% endblock %}
+
+{% block content %}
+<div class="dashboard-header">
+  <div>
+    <div style="display:flex; gap:0.5rem; flex-wrap:wrap; align-items:center;">
+      <span class="role-badge">Food Donor</span>
+      {% if donor_profile %}
+        {% if donor_profile.verification_status == 'approved' %}
+          <span class="status-badge verified">✓ Verified Donor</span>
+        {% elif donor_profile.verification_status == 'rejected' %}
+          <span class="status-badge rejected">Verification Rejected</span>
+        {% else %}
+          <span class="status-badge pending">Pending Admin Approval</span>
+        {% endif %}
+      {% endif %}
+    </div>
+    <h1 style="margin-top:0.6rem; margin-bottom:0.2rem;">
+      {{ organisation.name if organisation else current_user.full_name }}
+    </h1>
+    <p class="muted" style="margin:0;">Manage surplus food batches, track partial NGO claims, and verify collections.</p>
+  </div>
+  <div style="display:flex; gap:0.75rem; flex-wrap:wrap;">
+    <a class="btn btn-primary" href="{{ url_for('pages.create_donation_page') }}">+ Submit Surplus Food</a>
+    <a class="btn btn-secondary" href="{{ url_for('pages.map_page') }}">Address &amp; Map</a>
+  </div>
+</div>
+
+{% if donor_profile and donor_profile.verification_status != 'approved' %}
+  <section class="panel" style="margin-bottom:1.5rem;">
+    <h2 style="margin-top:0;">Account Verification Status: {{ donor_profile.verification_status|replace('_', ' ')|title }}</h2>
+    {% if donor_profile.verification_status == 'rejected' %}
+      <p class="error-text" style="margin-bottom:0;">
+        Your donor application was declined{% if donor_profile.rejection_reason %}: {{ donor_profile.rejection_reason }}{% endif %}.
+      </p>
+    {% else %}
+      <p class="muted" style="margin-bottom:0;">
+        Our onboarding team is reviewing your business proof &amp; coordinates. Creating new surplus food listings activates as soon as an admin approves your account.
+      </p>
+    {% endif %}
+  </section>
+{% endif %}
+
+<!-- Summary KPI Cards -->
+<div class="grid-3" style="margin-bottom:1.5rem;">
+  <div class="panel">
+    <p class="eyebrow">Total Donations</p>
+    <h2 style="margin:0.2rem 0 0;">{{ summary.total_donations or 0 }}</h2>
+  </div>
+  <div class="panel">
+    <p class="eyebrow">Active Listings</p>
+    <h2 style="margin:0.2rem 0 0;">{{ summary.active_donations or 0 }}</h2>
+  </div>
+  <div class="panel">
+    <p class="eyebrow">Verified Meals Delivered</p>
+    <h2 style="margin:0.2rem 0 0;">{{ analytics.estimated_meals or 0 }}</h2>
+  </div>
+</div>
+
+<!-- Meal Batch Allocation Breakdown -->
+<section class="panel" style="margin-bottom:1.5rem;">
+  <div style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:0.5rem; margin-bottom:0.85rem;">
+    <div>
+      <h2 style="margin:0;">Meal Batch Allocation Breakdown</h2>
+      <p class="muted" style="margin:0.2rem 0 0;">Live partial-claim tracking showing posted meals, claiming NGOs, and remaining meals.</p>
+    </div>
+    <a class="btn btn-secondary btn-sm" href="{{ url_for('pages.donations_list_page') }}">All Donations</a>
+  </div>
+
+  {% if batch_breakdown %}
+    <table class="data-table">
+      <thead>
+        <tr>
+          <th>Food Item</th>
+          <th>Total Posted</th>
+          <th>Claimed So Far</th>
+          <th>Still Available</th>
+          <th>Allocation</th>
+        </tr>
+      </thead>
+      <tbody>
+        {% for batch in batch_breakdown %}
+          <tr>
+            <td>
+              <a href="{{ url_for('pages.donation_detail_page', donation_id=batch.id) }}">
+                <strong>{{ batch.food_name }}</strong>
+              </a>
+              <div class="muted">{{ batch.status }}</div>
+            </td>
+            <td>{{ batch.total_meals }} meals</td>
+            <td>
+              {{ batch.claimed_meals }} meals
+              {% if batch.meal_claims %}
+                <div class="muted" style="font-size:0.8rem;">
+                  {% for mc in batch.meal_claims %}
+                    {% if mc.claim_status != 'cancelled' %}
+                      <div>{{ mc.ngo_name or ('NGO #' ~ mc.ngo_id) }}: {{ mc.claimed_meals }} meals</div>
+                    {% endif %}
+                  {% endfor %}
+                </div>
+              {% endif %}
+            </td>
+            <td><strong>{{ batch.remaining_meals }}</strong> meals</td>
+            <td>
+              <span class="status-badge {{ 'verified' if batch.meal_claim_status == 'fully_claimed' else 'pending' }}">
+                {{ batch.meal_claim_status|replace('_', ' ')|title }}
+              </span>
+            </td>
+          </tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  {% else %}
+    <p class="muted" style="margin-bottom:0;">
+      No food batches posted yet. Click <a href="{{ url_for('pages.create_donation_page') }}">Submit Surplus Food</a> to publish your first batch.
+    </p>
+  {% endif %}
+</section>
+
+<!-- Active Collections -->
+{% if collections %}
+<section class="panel" style="margin-bottom:1.5rem;">
+  <h2 style="margin-top:0;">Active Pickups &amp; Handover Tracking</h2>
+  <table class="data-table">
+    <thead>
+      <tr>
+        <th>Collection</th>
+        <th>Status</th>
+        <th>Scheduled Time</th>
+        <th>Action</th>
+      </tr>
+    </thead>
+    <tbody>
+      {% for col in collections %}
+        <tr>
+          <td>Collection #{{ col.id }} (Donation #{{ col.donation_id }})</td>
+          <td><span class="status-pill">{{ col.status }}</span></td>
+          <td>{{ col.scheduled_pickup_at or 'Awaiting schedule' }}</td>
+          <td><a href="{{ url_for('pages.collection_detail_page', collection_id=col.id) }}">Open Tracker</a></td>
+        </tr>
+      {% endfor %}
+    </tbody>
+  </table>
+</section>
+{% endif %}
+{% endblock %}

@@ -1,0 +1,232 @@
+{% extends "base.html" %}
+
+{% block title %}{{ "Edit Donation" if mode == "edit" else "Submit Surplus Food" }} — FoodoraX{% endblock %}
+
+{% block head_extra %}
+{% if map_config %}
+<link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" crossorigin="">
+{% endif %}
+{% endblock %}
+
+{% block content %}
+<div class="auth-wrapper panel" style="max-width:760px;">
+  <p class="eyebrow">{{ "Update Listing" if mode == "edit" else "New Surplus Food Listing" }}</p>
+  <h1>{{ "Edit Food Donation" if mode == "edit" else "Submit Surplus Food" }}</h1>
+
+  <div class="safety-box">
+    <strong>Food Information &amp; Safety Notice</strong>
+    <p class="muted" style="margin:0.3rem 0 0;">{{ safety_disclaimer }}</p>
+  </div>
+
+  <form
+    method="post"
+    action="{{ url_for('pages.edit_donation_page', donation_id=donation.id) if mode == 'edit' else url_for('pages.create_donation_page') }}"
+    class="form-grid"
+  >
+    <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+
+    <div class="form-row-2">
+      <div>
+        <label for="food_name">Food Name</label>
+        <input id="food_name" name="food_name" type="text" value="{{ form_data.get('food_name', '') }}" required placeholder="e.g. Vegetable Pulao &amp; Raita">
+      </div>
+      <div>
+        <label for="food_category">Food Category</label>
+        <select id="food_category" name="food_category" required>
+          {% for cat in food_categories %}
+            <option value="{{ cat }}" {% if form_data.get('food_category') == cat %}selected{% endif %}>
+              {{ cat|replace('_', ' ')|title }}
+            </option>
+          {% endfor %}
+        </select>
+      </div>
+    </div>
+
+    <div>
+      <label for="description">Description</label>
+      <textarea id="description" name="description" rows="2" placeholder="Ingredients, meal style, or serving notes">{{ form_data.get('description', '') }}</textarea>
+    </div>
+
+    <div class="form-row-2">
+      <div>
+        <label for="quantity">Quantity</label>
+        <input id="quantity" name="quantity" type="number" step="0.1" min="0.1" value="{{ form_data.get('quantity', '') }}" required>
+      </div>
+      <div>
+        <label for="quantity_unit">Quantity Unit</label>
+        <select id="quantity_unit" name="quantity_unit" required>
+          {% for unit in quantity_units %}
+            <option value="{{ unit }}" {% if form_data.get('quantity_unit') == unit %}selected{% endif %}>
+              {{ unit|title }}
+            </option>
+          {% endfor %}
+        </select>
+      </div>
+    </div>
+
+    <div class="form-row-2">
+      <div>
+        <label for="total_meals">Total Meals in Batch (optional override)</label>
+        <input id="total_meals" name="total_meals" type="number" min="1" value="{{ form_data.get('total_meals', '') }}" placeholder="Defaults from Quantity when unit is portions/meals">
+      </div>
+      <div>
+        <label for="landmark_notes">Landmark / Pickup Gate Note</label>
+        <input id="landmark_notes" name="landmark_notes" type="text" value="{{ form_data.get('landmark_notes', '') }}" placeholder="e.g. Back kitchen loading dock, Gate #2">
+      </div>
+    </div>
+
+    <div class="form-row-2">
+      <div>
+        <label for="storage_conditions">Storage Conditions</label>
+        <select id="storage_conditions" name="storage_conditions">
+          <option value="">-- Select storage --</option>
+          {% for cond in storage_conditions %}
+            <option value="{{ cond }}" {% if form_data.get('storage_conditions') == cond %}selected{% endif %}>
+              {{ cond|replace('_', ' ')|title }}
+            </option>
+          {% endfor %}
+        </select>
+      </div>
+      <div>
+        <label for="pickup_deadline">Pickup Deadline (UTC / Local ISO)</label>
+        <input id="pickup_deadline" name="pickup_deadline" type="datetime-local" value="{{ form_data.get('pickup_deadline', '') }}" required>
+      </div>
+    </div>
+
+    <div class="form-row-2">
+      <div>
+        <label for="contact_name">Pickup Contact Name</label>
+        <input id="contact_name" name="contact_name" type="text" value="{{ form_data.get('contact_name', current_user.full_name) }}" required>
+      </div>
+      <div>
+        <label for="contact_phone">Pickup Contact Phone</label>
+        <input id="contact_phone" name="contact_phone" type="text" value="{{ form_data.get('contact_phone', current_user.organisation.contact_phone if current_user.organisation else '') }}" required>
+      </div>
+    </div>
+
+    <div>
+      <label for="additional_instructions">Additional Instructions</label>
+      <textarea id="additional_instructions" name="additional_instructions" rows="2" placeholder="Gate access, loading bay, or container return notes">{{ form_data.get('additional_instructions', '') }}</textarea>
+    </div>
+
+    {% if mode == 'create' %}
+      <fieldset style="border:1px solid var(--border); padding:1rem; margin:0;">
+        <legend style="font-weight:700; padding:0 0.4rem;">Pickup Postal Address</legend>
+        {% if saved_address %}
+          <label style="font-weight:500;">
+            <input type="radio" name="address_mode" value="saved" {% if form_data.get('address_mode', 'saved') == 'saved' %}checked{% endif %}>
+            Use organisation address: {{ saved_address.building_or_org_name }}, {{ saved_address.area_locality }}, {{ saved_address.city }} ({{ saved_address.pin_code }})
+          </label>
+          <label style="font-weight:500; margin-top:0.4rem;">
+            <input type="radio" name="address_mode" value="new" {% if form_data.get('address_mode') == 'new' %}checked{% endif %}>
+            Enter a different postal pickup address below
+          </label>
+        {% else %}
+          <input type="hidden" name="address_mode" value="new">
+          <p class="muted" style="margin-top:0;">Enter your postal pickup address (coordinates are resolved internally).</p>
+        {% endif %}
+
+        <div id="new-address-fields" class="form-grid" style="margin-top:0.85rem;">
+          <div class="form-row-2">
+            <div>
+              <label for="building_or_org_name">Building / Organisation Name</label>
+              <input id="building_or_org_name" name="building_or_org_name" type="text" value="{{ form_data.get('building_or_org_name', '') }}">
+            </div>
+            <div>
+              <label for="street_address">Street Address</label>
+              <input id="street_address" name="street_address" type="text" value="{{ form_data.get('street_address', '') }}">
+            </div>
+          </div>
+          <div class="form-row-2">
+            <div>
+              <label for="area_locality">Locality</label>
+              <input id="area_locality" name="area_locality" type="text" value="{{ form_data.get('area_locality', '') }}">
+            </div>
+            <div>
+              <label for="landmark">Landmark (optional)</label>
+              <input id="landmark" name="landmark" type="text" value="{{ form_data.get('landmark', '') }}">
+            </div>
+          </div>
+          <div class="form-row-2">
+            <div>
+              <label for="city">City</label>
+              <input id="city" name="city" type="text" value="{{ form_data.get('city', '') }}">
+            </div>
+            <div>
+              <label for="state">State</label>
+              <input id="state" name="state" type="text" value="{{ form_data.get('state', '') }}">
+            </div>
+          </div>
+          <div class="form-row-2">
+            <div>
+              <label for="pin_code">PIN Code</label>
+              <input id="pin_code" name="pin_code" type="text" value="{{ form_data.get('pin_code', '') }}">
+            </div>
+            <div>
+              <label for="country">Country</label>
+              <input id="country" name="country" type="text" value="{{ form_data.get('country', 'India') }}">
+            </div>
+          </div>
+        </div>
+      </fieldset>
+    {% endif %}
+
+    {% if map_config %}
+      <fieldset style="border:1px solid var(--border); padding:1rem; margin:0;">
+        <legend style="font-weight:700; padding:0 0.4rem;">Pickup Map Pin &amp; Live GPS</legend>
+        <div style="display:flex; gap:0.5rem; flex-wrap:wrap; margin-bottom:0.65rem;">
+          <input id="geo-search-query" type="text" placeholder="Search street, area, or Indian PIN code" style="flex:1; min-width:200px;">
+          <button type="button" id="btn-geo-search" class="btn btn-secondary btn-sm">Search Address</button>
+          <button type="button" id="btn-gps-locate" class="btn btn-secondary btn-sm">Use My Current GPS Location</button>
+        </div>
+        <div id="picker-map" class="map-canvas" style="height:260px; margin-bottom:0.5rem;"></div>
+        <p id="picker-status" class="helper-text" style="margin:0 0 0.5rem;">
+          Click or drag the pin on the map, or tap Use My Current GPS Location to verify pickup coordinates.
+        </p>
+        <input type="hidden" id="latitude" name="latitude" value="{{ form_data.get('latitude', '') }}">
+        <input type="hidden" id="longitude" name="longitude" value="{{ form_data.get('longitude', '') }}">
+        <input type="hidden" id="location_accuracy_meters" name="location_accuracy_meters" value="{{ form_data.get('location_accuracy_meters', '') }}">
+        <div class="form-row-2">
+          <div>
+            <label for="formatted_address">Formatted Map Address</label>
+            <input id="formatted_address" name="formatted_address" type="text" value="{{ form_data.get('formatted_address', '') }}" placeholder="Auto-filled from map pin">
+          </div>
+          <div>
+            <label for="pincode">PIN Code (Map Pin)</label>
+            <input id="pincode" name="pincode" type="text" value="{{ form_data.get('pincode', '') }}" placeholder="e.g. 560001">
+          </div>
+        </div>
+      </fieldset>
+    {% endif %}
+
+    <div style="display:flex; gap:0.75rem; flex-wrap:wrap;">
+      <button type="submit" class="btn btn-primary">
+        {{ "Save Changes" if mode == "edit" else "Create Donation" }}
+      </button>
+      <a class="btn btn-secondary" href="{{ url_for('pages.donations_list_page') }}">Cancel</a>
+    </div>
+  </form>
+</div>
+{% endblock %}
+
+{% block scripts %}
+{% if map_config %}
+<script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js" crossorigin=""></script>
+<script src="{{ url_for('static', filename='js/location_picker.js') }}"></script>
+<script>
+  document.addEventListener("DOMContentLoaded", function () {
+    if (window.initFoodoraXLocationPicker) {
+      window.initFoodoraXLocationPicker({
+        mapId: "picker-map",
+        defaultLat: {{ map_config.default_lat or 12.9716 }},
+        defaultLon: {{ map_config.default_lon or 77.5946 }},
+        tileUrl: "{{ map_config.tile_url or 'https://tile.openstreetmap.org/{z}/{x}/{y}.png' }}",
+        attribution: "{{ map_config.attribution or '&copy; OpenStreetMap contributors' }}",
+        addressId: "street_address",
+        pincodeId: "pincode"
+      });
+    }
+  });
+</script>
+{% endif %}
+{% endblock %}

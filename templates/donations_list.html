@@ -1,0 +1,79 @@
+{% extends "base.html" %}
+
+{% block title %}Donations — FoodoraX{% endblock %}
+
+{% block content %}
+<div class="dashboard-header">
+  <div>
+    <p class="eyebrow">
+      {% if current_user.role == 'ngo' %}Available Surplus Feed{% elif current_user.role == 'admin' %}Platform Donations{% else %}Donation History{% endif %}
+    </p>
+    <h1 style="margin-bottom:0.2rem;">
+      {% if current_user.role == 'ngo' %}Discoverable Surplus Donations{% else %}Food Donations{% endif %}
+    </h1>
+  </div>
+  {% if current_user.role == 'donor' %}
+    <a class="btn btn-primary" href="{{ url_for('pages.create_donation_page') }}">Submit Surplus Food</a>
+  {% endif %}
+</div>
+
+{% if verification_blocked %}
+  <div class="panel">
+    <h2>Verification Required</h2>
+    <p class="muted" style="margin-bottom:0;">
+      Your NGO account is currently <strong>{{ current_user.organisation.verification_status if current_user.organisation else 'pending' }}</strong>.
+      Only admin-approved, active NGOs can view available surplus food donations.
+    </p>
+  </div>
+{% elif donations %}
+  <table class="data-table">
+    <thead>
+      <tr>
+        <th>Food</th>
+        <th>Category</th>
+        <th>Quantity</th>
+        <th>Remaining Meals</th>
+        <th>Locality / City</th>
+        <th>Status</th>
+        <th>Safety Review</th>
+        <th>Action</th>
+      </tr>
+    </thead>
+    <tbody>
+      {% for item in donations %}
+        <tr>
+          <td>
+            <strong>{{ item.food_name }}</strong>
+            {% if item.approximate_distance_km is not none %}
+              <div class="muted">~{{ item.approximate_distance_km }} km straight-line</div>
+            {% endif %}
+          </td>
+          <td>{{ item.food_category|replace('_', ' ')|title }}</td>
+          <td>{{ item.quantity }} {{ item.quantity_unit }}</td>
+          <td>{{ item.remaining_meals }} / {{ item.total_meals }}</td>
+          <td>
+            {% if item.pickup_address %}
+              {{ item.pickup_address.area_locality }}, {{ item.pickup_address.city }}
+            {% else %}
+              -
+            {% endif %}
+          </td>
+          <td><span class="status-pill">{{ item.status }}</span></td>
+          <td>
+            {% if item.safety_assessment.needs_human_review %}
+              Human review flagged ({{ item.safety_assessment.warnings|length }})
+            {% else %}
+              Info complete (human check required)
+            {% endif %}
+          </td>
+          <td><a href="{{ url_for('pages.donation_detail_page', donation_id=item.id) }}">View</a></td>
+        </tr>
+      {% endfor %}
+    </tbody>
+  </table>
+{% else %}
+  <div class="panel">
+    <p class="muted" style="margin:0;">No donations found for your view right now.</p>
+  </div>
+{% endif %}
+{% endblock %}

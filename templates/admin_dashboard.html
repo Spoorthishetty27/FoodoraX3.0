@@ -1,0 +1,84 @@
+{% extends "base.html" %}
+
+{% block title %}Admin Dashboard — FoodoraX{% endblock %}
+
+{% block content %}
+<div class="dashboard-header">
+  <div>
+    <span class="role-badge">Administrator Workspace</span>
+    <h1 style="margin-top:0.6rem; margin-bottom:0.2rem;">Platform Oversight &amp; NGO Verification</h1>
+    <p class="muted" style="margin:0;">Signed in as {{ current_user.full_name }} ({{ current_user.email }})</p>
+  </div>
+  <div style="display:flex; gap:0.75rem; flex-wrap:wrap;">
+    <a class="btn btn-primary" href="{{ url_for('pages.admin_verifications_page') }}">Open Verification Queue (NGOs &amp; Donors)</a>
+  </div>
+</div>
+
+<div class="grid-4">
+  <div class="panel">
+    <p class="eyebrow">Registered Users</p>
+    <div class="stat-value">{{ stats.total_users }}</div>
+    <p class="muted" style="margin-bottom:0;">{{ stats.total_donors }} donors &middot; {{ stats.total_ngos }} NGOs</p>
+  </div>
+  <div class="panel">
+    <p class="eyebrow">Pending / Review</p>
+    <div class="stat-value">{{ stats.pending_ngos }}</div>
+    <p class="muted" style="margin-bottom:0;">Awaiting verification decision</p>
+  </div>
+  <div class="panel">
+    <p class="eyebrow">Verified NGOs</p>
+    <div class="stat-value">{{ stats.verified_ngos }}</div>
+    <p class="muted" style="margin-bottom:0;">Eligible for matching</p>
+  </div>
+  <div class="panel">
+    <p class="eyebrow">Total Donations</p>
+    <div class="stat-value">{{ stats.total_donations }}</div>
+    <p class="muted" style="margin-bottom:0;">Database records</p>
+  </div>
+</div>
+
+<div class="panel">
+  <div style="display:flex; justify-content:space-between; align-items:center; gap:1rem; flex-wrap:wrap; margin-bottom:1rem;">
+    <h2 style="margin:0;">NGO Verification Queue</h2>
+    <div style="display:flex; gap:0.5rem; flex-wrap:wrap;">
+      <a class="btn {{ 'btn-primary' if not status_filter else 'btn-secondary' }}" href="{{ url_for('pages.admin_dashboard') }}">All</a>
+      {% for st in verification_statuses %}
+        <a class="btn {{ 'btn-primary' if status_filter == st else 'btn-secondary' }}" href="{{ url_for('pages.admin_dashboard', status=st) }}">
+          {{ st }}
+        </a>
+      {% endfor %}
+    </div>
+  </div>
+
+  {% if ngo_list %}
+    <table class="data-table">
+      <thead>
+        <tr>
+          <th>NGO Name</th>
+          <th>Reg. Number</th>
+          <th>Contact</th>
+          <th>Documents</th>
+          <th>Submitted</th>
+          <th>Status</th>
+          <th>Action</th>
+        </tr>
+      </thead>
+      <tbody>
+        {% for ngo in ngo_list %}
+          <tr>
+            <td><strong>{{ ngo.name }}</strong></td>
+            <td>{{ ngo.registration_number or "Not provided" }}</td>
+            <td>{{ ngo.contact_name }}<br><span class="muted">{{ ngo.contact_email }}</span></td>
+            <td>{{ ngo.verification_documents|length }} file(s)</td>
+            <td>{{ ngo.created_at.strftime('%Y-%m-%d') if ngo.created_at else '-' }}</td>
+            <td><span class="status-pill">{{ ngo.verification_status }}</span></td>
+            <td><a class="btn btn-secondary" href="{{ url_for('pages.admin_ngo_detail_page', ngo_id=ngo.id) }}">Review</a></td>
+          </tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  {% else %}
+    <p class="muted" style="margin-bottom:0;">No NGO applications match this filter.</p>
+  {% endif %}
+</div>
+{% endblock %}
